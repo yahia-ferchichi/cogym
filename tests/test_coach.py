@@ -184,6 +184,19 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_routines_crud(self, client):
+        assert client.get("/api/routines").json() == []
+        r = client.post("/api/routines", json={"name": "Push A", "exercises": [
+            {"name": "bench press", "sets": 4, "reps": 8},
+            {"name": "overhead press", "sets": 3, "reps": 10},
+        ]}).json()
+        assert r["name"] == "Push A"
+        assert len(r["exercises"]) == 2
+        listed = client.get("/api/routines").json()
+        assert len(listed) == 1 and listed[0]["exercises"][0]["name"] == "bench press"
+        assert client.delete(f"/api/routines/{r['id']}").status_code == 200
+        assert client.get("/api/routines").json() == []
+
     def test_goals_crud(self, client):
         assert client.get("/api/goals").json() == []
         g = client.post("/api/goals", json={"title": "First muscle-up", "kind": "skill"}).json()

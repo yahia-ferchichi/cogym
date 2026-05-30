@@ -173,6 +173,32 @@ function startRest(sec) {
   App.state.restInterval = setInterval(tick, 1000);
 }
 
+// Generic name-entry modal (used by Save-as-routine).
+function openNameModal(title, placeholder, onSave) {
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">${esc(title)}</h3>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <input id="name-input" placeholder="${esc(placeholder)}" maxlength="60" style="flex:1"/>
+        <button class="btn btn-sm" id="name-save" style="width:auto;margin-top:0;padding:0 18px">Save</button>
+      </div><div style="height:8px"></div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+  const save = () => {
+    const v = el.querySelector("#name-input").value.trim();
+    if (!v) return;
+    close();
+    onSave(v);
+  };
+  el.querySelector("#name-save").onclick = save;
+  el.querySelector("#name-input").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  el.querySelector("#name-input").focus();
+}
+
 // --- Plate calculator (in-gym staple) ---
 function openPlateCalc(total) {
   const u = units();
@@ -439,10 +465,10 @@ const READY = {
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals;
+  let plan, insights, achievements, goals, routines;
   try {
-    [plan, insights, achievements, goals] = await Promise.all([
-      api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"),
+    [plan, insights, achievements, goals, routines] = await Promise.all([
+      api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -477,6 +503,11 @@ async function renderToday() {
     });
     html += `<button class="btn" id="start-workout">✅ Review &amp; log workout</button>
              <button class="btn btn-ghost" id="adjust-plan">🤖 Ask coach to adjust it</button>`;
+    if ((routines || []).length) {
+      html += `<div class="routine-row">` +
+        routines.map((r) => `<button class="routine-chip" data-rid="${r.id}">▶ ${esc(r.name)}</button>`).join("") +
+        `</div>`;
+    }
   } else if (plan.already_trained) {
     html += `<div class="banner">✅ Today's session is logged. Recover well!</div>`;
     html += recoveryCard();
@@ -579,6 +610,12 @@ async function renderToday() {
   if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);
   const ab = $("#adjust-plan");
   if (ab) ab.onclick = () => switchView("coach");
+  root().querySelectorAll(".routine-chip").forEach((c) => {
+    c.onclick = () => {
+      const r = (routines || []).find((x) => x.id === +c.dataset.rid);
+      if (r) openSession(r.exercises.map((e) => ({ name: e.name, sets: e.sets, reps: e.reps })), r.name);
+    };
+  });
 
   $("#bw-save").onclick = async () => {
     const v = parseFloat($("#bw").value);
@@ -747,6 +784,7 @@ function renderSession() {
   html += `<button class="btn btn-ghost btn-sm" id="sess-add">＋ Add exercise</button>`;
   html += `<button class="btn btn-ghost btn-sm" id="sess-ai" style="margin-top:8px">🤖 Re-suggest from my history</button>`;
   html += `<button class="btn" id="sess-log" style="margin-top:16px">✅ Log what I did</button>`;
+  html += `<button class="btn btn-ghost btn-sm" id="sess-save-routine">💾 Save as routine</button>`;
   html += `<button class="btn btn-ghost btn-sm" id="sess-cancel">Cancel</button>`;
   html += `<div style="height:64px"></div>`;  // spacer so the rest bar never covers controls
   // Rest timer bar (sticky above the nav)
@@ -780,6 +818,17 @@ function renderSession() {
     renderSessRows();
   };
   $("#sess-cancel").onclick = () => switchView("today");
+
+  $("#sess-save-routine").onclick = () => {
+    const ex = App.state.session
+      .filter((x) => (x.name || "").trim())
+      .map((x) => ({ name: x.name.trim().toLowerCase(), sets: x.sets.length, reps: parseInt(x.sets[0] && x.sets[0].reps) || 10 }));
+    if (!ex.length) return toast("Add exercises first.");
+    openNameModal("💾 Save as routine", "e.g. Push A", async (name) => {
+      try { await api("/routines", "POST", { name, exercises: ex }); toast("Routine saved — find it on Today 💾"); }
+      catch (e) { toast(e.message); }
+    });
+  };
 
   $("#sess-ai").onclick = async (e) => {
     const btn = e.currentTarget;

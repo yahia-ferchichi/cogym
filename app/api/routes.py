@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.db.models import BodyMetric, ComputedMetric, Exercise, ExerciseSet, Goal, Workout
+from app.db.models import BodyMetric, ComputedMetric, Exercise, ExerciseSet, Goal, Routine, Workout
 from app.schemas.workout import (
     AchievementResponse,
     BodyMetricCreate,
@@ -28,6 +28,8 @@ from app.schemas.workout import (
     MetricResponse,
     ProfileResponse,
     ProfileUpdate,
+    RoutineCreate,
+    RoutineResponse,
     SuggestionResponse,
     TodayPlan,
     VolumeLandmarks,
@@ -274,6 +276,42 @@ def set_premium(payload: dict, db: DB):
     db.commit()
     db.refresh(profile)
     return profile_service.to_dict(profile)
+
+
+# --- Routines (saved workout templates) ---
+
+
+@router.get("/routines", response_model=list[RoutineResponse])
+def list_routines(db: DB):
+    rows = db.execute(select(Routine).order_by(Routine.id.desc())).scalars().all()
+    out = []
+    for r in rows:
+        try:
+            ex = json.loads(r.exercises or "[]")
+        except json.JSONDecodeError:
+            ex = []
+        out.append({"id": r.id, "name": r.name, "exercises": ex})
+    return out
+
+
+@router.post("/routines", response_model=RoutineResponse)
+def create_routine(routine: RoutineCreate, db: DB):
+    ex = [e.model_dump() for e in routine.exercises]
+    r = Routine(name=routine.name.strip()[:60] or "My Routine", exercises=json.dumps(ex))
+    db.add(r)
+    db.commit()
+    db.refresh(r)
+    return {"id": r.id, "name": r.name, "exercises": ex}
+
+
+@router.delete("/routines/{routine_id}")
+def delete_routine(routine_id: int, db: DB):
+    r = db.get(Routine, routine_id)
+    if not r:
+        raise HTTPException(status_code=404, detail="Routine not found")
+    db.delete(r)
+    db.commit()
+    return {"detail": "Routine deleted"}
 
 
 # --- Goals ---

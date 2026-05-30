@@ -154,6 +154,26 @@ class ProfileResponse(ProfileBase):
     model_config = {"from_attributes": True}
 
 
+# --- Routine schemas ---
+
+
+class RoutineExerciseIn(BaseModel):
+    name: str
+    sets: int = 3
+    reps: int = 10
+
+
+class RoutineCreate(BaseModel):
+    name: str
+    exercises: list[RoutineExerciseIn]
+
+
+class RoutineResponse(BaseModel):
+    id: int
+    name: str
+    exercises: list[RoutineExerciseIn]
+
+
 # --- Goal schemas ---
 
 

@@ -112,6 +112,17 @@ class Goal(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
 
 
+class Routine(Base):
+    """A saved, reusable workout template (name + exercises as JSON)."""
+
+    __tablename__ = "routines"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    exercises: Mapped[str] = mapped_column(Text, default="[]")  # JSON: [{name,sets,reps}]
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
+
+
 class BodyMetric(Base):
     """A bodyweight log entry — one per date (upserted). Stored in kg."""
 
