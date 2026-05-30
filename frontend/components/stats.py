@@ -90,6 +90,37 @@ def render_stats():
     st.subheader("Muscle Group Distribution")
     _render_muscle_distribution()
 
+    st.markdown("---")
+
+    # Achievements gallery
+    st.subheader("Achievements")
+    _render_achievements()
+
+
+def _render_achievements():
+    """Show all achievements, dimming the locked ones to give a goal to chase."""
+    all_ach = api_client.all_achievements() or []
+    if not all_ach:
+        st.info("Log workouts to start unlocking achievements!")
+        return
+
+    unlocked = sum(1 for a in all_ach if a.get("unlocked"))
+    st.caption(f"{unlocked} of {len(all_ach)} unlocked")
+
+    cols = st.columns(4)
+    for i, a in enumerate(all_ach):
+        with cols[i % 4]:
+            opacity = "1.0" if a.get("unlocked") else "0.32"
+            lock = "" if a.get("unlocked") else " 🔒"
+            st.markdown(
+                f"""<div class="badge-card" style="opacity:{opacity}">
+                    <div class="badge-icon">{a['icon']}</div>
+                    <div class="badge-title">{a['title']}{lock}</div>
+                    <div class="badge-desc">{a['description']}</div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+
 
 def _render_pr_board(exercise_names: list[str]):
     """Render a styled PR board showing all-time best e1RM per exercise."""

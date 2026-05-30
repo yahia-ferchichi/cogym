@@ -248,6 +248,16 @@ def onboard(update: ProfileUpdate, db: DB):
     return profile_service.to_dict(profile)
 
 
+@router.post("/profile/premium", response_model=ProfileResponse)
+def set_premium(payload: dict, db: DB):
+    """Toggle Pro. Demo-only until a real payment provider is integrated."""
+    profile = profile_service.get_or_create(db)
+    profile.is_premium = bool(payload.get("is_premium", True))
+    db.commit()
+    db.refresh(profile)
+    return profile_service.to_dict(profile)
+
+
 # --- Coach ---
 
 

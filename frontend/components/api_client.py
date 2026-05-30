@@ -125,3 +125,48 @@ def send_chat_message(message: str, history: list[dict]):
 
 def seed_data():
     return _api_post("/seed")
+
+
+# --- Profile ---
+
+
+def get_profile():
+    return _api_get("/profile")
+
+
+def update_profile(updates: dict):
+    return _api_put("/profile", json_data=updates)
+
+
+def onboard(profile: dict):
+    return _api_post("/profile/onboard", json_data=profile)
+
+
+def set_premium(value: bool):
+    return _api_post("/profile/premium", json_data={"is_premium": value})
+
+
+# --- Coach ---
+
+
+def coach_today():
+    return _api_get("/coach/today", timeout=TIMEOUT_LONG)
+
+
+def coach_insights():
+    return _api_get("/coach/insights")
+
+
+def accept_plan():
+    return _api_post("/coach/accept-plan", timeout=TIMEOUT_LONG)
+
+
+# --- Achievements ---
+
+
+def list_achievements():
+    return _api_get("/achievements")
+
+
+def all_achievements():
+    return _api_get("/achievements/all")
