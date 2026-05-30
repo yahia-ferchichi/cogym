@@ -118,7 +118,9 @@ def render_card(db: Session) -> bytes:
         (str(insights.current_streak), "DAY STREAK"),
     ]
     if best_e1rm:
-        stats.append((f"{best_e1rm[1]:.0f}kg", best_e1rm[0].upper()[:12]))
+        lb = (profile.units or "kg") == "lb"
+        val = best_e1rm[1] * 2.2046226 if lb else best_e1rm[1]
+        stats.append((f"{val:.0f}{'lb' if lb else 'kg'}", best_e1rm[0].upper()[:12]))
     seg = W / len(stats)
     for i, (val, lab) in enumerate(stats):
         cx = seg * i + seg / 2

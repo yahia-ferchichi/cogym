@@ -625,11 +625,12 @@ async function renderToday() {
     tcolor = insights.volume_trend_pct >= 0 ? "var(--green)" : "var(--orange)";
   }
   const wkFlame = insights.week_streak > 0 ? "🔥" : "🌱";
+  const volDisp = Math.round(insights.week_volume * (units() === "lb" ? KG_TO_LB : 1));
   html += `<div class="section-title">Your Habit</div>
     <div class="stat-grid">
       <div class="stat"><div class="stat-big">${wkFlame} ${insights.week_streak}</div><div class="stat-label">Week Streak</div><div class="stat-sub">Best ${insights.longest_week_streak} · 🔥${insights.current_streak}d</div></div>
       <div class="stat"><div class="stat-big">${insights.week_sessions}/${insights.weekly_goal}</div><div class="stat-label">Weekly Goal</div><div class="track"><div class="fill" style="width:${goalPct}%"></div></div></div>
-      <div class="stat"><div class="stat-big" style="color:${tcolor}">${trend}</div><div class="stat-label">Vol vs Last Wk</div><div class="stat-sub">${Math.round(insights.week_volume).toLocaleString()} kg</div></div>
+      <div class="stat"><div class="stat-big" style="color:${tcolor}">${trend}</div><div class="stat-label">Vol vs Last Wk</div><div class="stat-sub">${volDisp.toLocaleString()} ${units()}</div></div>
     </div>
     <button class="btn btn-ghost btn-sm" id="share-btn" style="margin-top:10px">📤 Share my progress</button>`;
 
@@ -1154,7 +1155,8 @@ function calendarHTML(workouts) {
       let lvl = 0;
       if (v > 0) lvl = Math.min(4, 1 + Math.floor((v / max) * 3.999));
       const future = day > today;
-      cells += `<div class="cal-cell lvl${lvl}${future ? " cal-future" : ""}" title="${iso}${v ? " · " + Math.round(v) + "kg" : ""}"></div>`;
+      const vDisp = v ? " · " + Math.round(v * (units() === "lb" ? KG_TO_LB : 1)) + " " + units() : "";
+      cells += `<div class="cal-cell lvl${lvl}${future ? " cal-future" : ""}" title="${iso}${vDisp}"></div>`;
     }
   }
   return `<div class="card"><div class="cal-grid">${cells}</div>
