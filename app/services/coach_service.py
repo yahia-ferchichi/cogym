@@ -10,7 +10,14 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.db.models import UserProfile
-from app.schemas.workout import CoachInsights, Milestone, PlannedExercise, TodayPlan
+from app.schemas.workout import (
+    CoachInsights,
+    Milestone,
+    MuscleVolume,
+    PlannedExercise,
+    TodayPlan,
+    VolumeLandmarks,
+)
 from app.services import analytics, exercise_library, profile_service
 
 _BUCKET_LABELS = {
@@ -176,12 +183,38 @@ def _weekly_review(
     return " ".join(bits)
 
 
+def _identity_line(total: int, freq: int) -> str:
+    """Identity-based-habit reinforcement: each session is a vote (Atomic Habits)."""
+    if total <= 0:
+        return "Your first session is your first vote for becoming someone who trains."
+    return f"Vote #{total} toward becoming someone who trains {max(1, freq)}× a week. 🗳️"
+
+
+def _streak_message(ws: dict, longest_week: int) -> str:
+    n = ws["week_streak"]
+    if ws["week_streak_at_risk"]:
+        need = ws["weekly_goal"] - ws["week_sessions"]
+        s = "s" if need != 1 else ""
+        return f"🔥 {n}-week streak — {need} more session{s} this week keeps it alive."
+    if n >= 1:
+        base = f"🔥 {n}-week streak — consistency is compounding."
+        if ws["week_streak_grace_used"]:
+            base += " 🛡️ A rest week was protected."
+        return base
+    if longest_week > 0:
+        return f"Your best run: {longest_week} weeks. Hit your goal this week to start a fresh one. 💪"
+    return "Hit your weekly goal to start a streak. The habit starts with one week."
+
+
 def get_insights(db: Session) -> CoachInsights:
     profile = profile_service.get_or_create(db)
     weekly_goal = max(1, profile.training_frequency)
     week_sessions = analytics.sessions_in_week(db)
     trend = analytics.volume_trend_pct(db)
     prs = analytics.prs_in_week(db)
+    total = analytics.total_workouts(db)
+    ws = analytics.week_streak(db, weekly_goal)
+    longest_week = analytics.longest_week_streak(db, weekly_goal)
     return CoachInsights(
         current_streak=analytics.current_streak(db),
         longest_streak=analytics.longest_streak(db),
@@ -189,8 +222,41 @@ def get_insights(db: Session) -> CoachInsights:
         weekly_goal=weekly_goal,
         week_volume=round(analytics.volume_in_week(db), 1),
         volume_trend_pct=trend,
-        total_workouts=analytics.total_workouts(db),
+        total_workouts=total,
         prs_this_week=prs,
         next_milestone=_build_milestone(db, profile),
         weekly_review=_weekly_review(db, week_sessions, weekly_goal, trend, prs),
+        week_streak=ws["week_streak"],
+        week_streak_at_risk=ws["week_streak_at_risk"],
+        week_streak_grace_used=ws["week_streak_grace_used"],
+        longest_week_streak=longest_week,
+        identity_votes=total,
+        identity_line=_identity_line(total, profile.training_frequency),
+        streak_message=_streak_message(ws, longest_week),
     )
+
+
+def get_volume_landmarks(db: Session) -> VolumeLandmarks:
+    """Weekly sets per muscle vs the ~10–20 set hypertrophy landmark (SDT competence)."""
+    counts = analytics.weekly_volume_by_muscle(db)
+    muscles: list[MuscleVolume] = []
+    optimal = 0
+    for muscle in exercise_library.TRACKED_MUSCLES:
+        sets = counts.get(muscle, 0)
+        if sets < 10:
+            status = "under"
+        elif sets <= 20:
+            status = "optimal"
+            optimal += 1
+        else:
+            status = "high"
+        muscles.append(MuscleVolume(muscle=muscle, sets=sets, status=status))
+    muscles.sort(key=lambda m: m.sets, reverse=True)
+    trained = sum(1 for m in muscles if m.sets > 0)
+    if trained == 0:
+        note = "Log this week's sessions to see your weekly volume per muscle."
+    elif optimal:
+        note = f"{optimal} muscle group(s) in the optimal 10–20 sets/week range. Keep balancing the rest."
+    else:
+        note = "Build toward 10–20 working sets per muscle each week for the best growth stimulus."
+    return VolumeLandmarks(muscles=muscles, note=note)

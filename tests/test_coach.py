@@ -184,6 +184,62 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_week_streak_counts_weeks_hitting_goal(self, db_session):
+        from app.services import coach_service
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(db_session, p, {"training_frequency": 2})
+        today = date.today()
+        # This week + previous two weeks each hit the 2-session goal.
+        for wk in range(3):
+            base = today - timedelta(days=7 * wk)
+            monday = base - timedelta(days=base.weekday())
+            _add_workout(db_session, monday, [("squat", 3, 5, 100, 8)])
+            _add_workout(db_session, monday + timedelta(days=2), [("bench press", 3, 5, 60, 8)])
+        ins = coach_service.get_insights(db_session)
+        assert ins.week_streak == 3
+        assert ins.longest_week_streak == 3
+
+    def test_week_streak_forgives_one_rest_week(self, db_session):
+        from app.services import analytics
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(db_session, p, {"training_frequency": 1})
+        today = date.today()
+        # Weeks 0 and 2 hit goal; week 1 is a rest week (missed) -> grace keeps streak.
+        for wk in (0, 2, 3):
+            base = today - timedelta(days=7 * wk)
+            monday = base - timedelta(days=base.weekday())
+            _add_workout(db_session, monday + timedelta(days=1), [("squat", 3, 5, 100, 8)])
+        ws = analytics.week_streak(db_session, 1, today)
+        assert ws["week_streak"] >= 3
+        assert ws["week_streak_grace_used"] is True
+
+    def test_identity_line_present(self, db_session):
+        from app.services import coach_service
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        ins = coach_service.get_insights(db_session)
+        assert "vote" in ins.identity_line.lower()
+        assert ins.identity_votes == 1
+        assert ins.streak_message
+
+    def test_volume_landmarks(self, client):
+        client.post("/api/profile/onboard", json={"training_frequency": 3})
+        client.post("/api/seed")
+        resp = client.get("/api/coach/volume")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["optimal_low"] == 10 and data["optimal_high"] == 20
+        assert len(data["muscles"]) >= 6
+        assert all(m["status"] in ("under", "optimal", "high") for m in data["muscles"])
+
+    def test_share_card_is_png(self, client):
+        client.post("/api/profile/onboard", json={"name": "Yahia", "training_frequency": 4})
+        client.post("/api/seed")
+        resp = client.get("/api/share/card.png")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/png"
+        assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic bytes
+
     def test_bodyweight_log_and_list(self, client):
         assert client.post("/api/body", json={"weight_kg": 80.5}).status_code == 200
         data = client.get("/api/body").json()

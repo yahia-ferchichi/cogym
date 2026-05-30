@@ -184,3 +184,28 @@ class CoachInsights(BaseModel):
     prs_this_week: list[str]
     next_milestone: Milestone | None
     weekly_review: str
+    # --- Research-driven additions ---
+    # Fitness-appropriate streak: consecutive weeks hitting the goal (rest-day safe).
+    week_streak: int = 0
+    week_streak_at_risk: bool = False
+    week_streak_grace_used: bool = False
+    longest_week_streak: int = 0
+    # Identity-based habit reinforcement (Atomic Habits): each session is a "vote".
+    identity_votes: int = 0
+    identity_line: str = ""
+    streak_message: str = ""
+
+
+class MuscleVolume(BaseModel):
+    muscle: str
+    sets: int
+    status: str  # "under" | "optimal" | "high"
+
+
+class VolumeLandmarks(BaseModel):
+    """Weekly sets per muscle vs the ~10–20 set hypertrophy landmark."""
+
+    muscles: list[MuscleVolume]
+    optimal_low: int = 10
+    optimal_high: int = 20
+    note: str

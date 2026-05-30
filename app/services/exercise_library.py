@@ -99,6 +99,17 @@ _SCHEME = {
 _SESSION_SIZE = {"beginner": 4, "intermediate": 5, "advanced": 6}
 
 
+_MUSCLE_INDEX = {e.name: e.muscles for e in _LIB}
+
+# Muscles for which the 10–20 weekly-sets hypertrophy landmark is meaningful.
+TRACKED_MUSCLES = ["chest", "back", "shoulders", "quads", "hamstrings", "glutes", "biceps", "triceps"]
+
+
+def muscles_for(name: str) -> list[str]:
+    """Primary muscles worked by an exercise name (best-effort via the library)."""
+    return _MUSCLE_INDEX.get(name.strip().lower(), [])
+
+
 def available_exercises(equipment: list[str]) -> list[Ex]:
     """Exercises the user can perform with their selected equipment.
 

@@ -25,10 +25,11 @@ from app.schemas.workout import (
     ProfileUpdate,
     SuggestionResponse,
     TodayPlan,
+    VolumeLandmarks,
     WorkoutLogRequest,
     WorkoutResponse,
 )
-from app.services import achievements, coach_service, profile_service
+from app.services import achievements, coach_service, profile_service, share_card
 from app.services.llm_service import chat_with_context, parse_workout, suggest_workout
 from app.services.metrics_engine import compute_and_store_metrics
 
@@ -273,6 +274,11 @@ def coach_insights(db: DB):
     return coach_service.get_insights(db)
 
 
+@router.get("/coach/volume", response_model=VolumeLandmarks)
+def coach_volume(db: DB):
+    return coach_service.get_volume_landmarks(db)
+
+
 @router.post("/coach/accept-plan", response_model=WorkoutResponse)
 def accept_plan(db: DB):
     """Create today's workout pre-filled with the coach's recommended exercises."""
@@ -306,6 +312,14 @@ def accept_plan(db: DB):
 @router.get("/achievements", response_model=list[AchievementResponse])
 def list_achievements(db: DB):
     return achievements.list_achievements(db)
+
+
+@router.get("/share/card.png")
+def share_card_png(db: DB):
+    from fastapi.responses import Response
+
+    png = share_card.render_card(db)
+    return Response(content=png, media_type="image/png")
 
 
 @router.get("/achievements/all")

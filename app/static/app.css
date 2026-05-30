@@ -85,6 +85,7 @@ button { font-family: inherit; cursor: pointer; }
 .fill { background: linear-gradient(90deg, #006B3F, var(--green)); height: 100%; border-radius: 999px; }
 
 .section-title { font-size: 1rem; margin: 18px 2px 10px; color: var(--text); }
+.identity { text-align: center; color: var(--green); font-size: .82rem; font-weight: 600; margin: 8px 2px 2px; letter-spacing: .3px; }
 .review { color: #D8DCE4; font-size: .9rem; line-height: 1.5; }
 .muted { color: var(--muted); }
 .center { text-align: center; }

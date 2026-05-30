@@ -30,8 +30,15 @@ equipment, split), it greets you each day with a **personalized plan** and a rea
 - **AI coach chat** — personalized with your full profile and recent training.
 - **Progress** — e1RM progression, volume, PR board, muscle distribution, achievement gallery.
 
-See `CURRENT_STATE_REPORT.md`, `PRODUCT_AUDIT.md`, `MONETIZATION_PLAN.md`, and `ROADMAP.md` for the
-product thinking behind it.
+Every retention mechanic is grounded in research (self-determination theory, identity-based habits,
+honest streak design, training science) — see **[`RESEARCH.md`](RESEARCH.md)** for the synthesis with
+sources, **[`COMPETITIVE.md`](COMPETITIVE.md)** for how CoGym beats Strong/Hevy/Fitbod, and
+`CURRENT_STATE_REPORT.md` / `PRODUCT_AUDIT.md` / `MONETIZATION_PLAN.md` / `ROADMAP.md` for the rest of
+the product thinking.
+
+Research-driven features include a **fitness-appropriate week streak** (forgives rest days + one
+missed week — no guilt), **identity reinforcement** ("vote #N toward becoming someone who trains"),
+**weekly volume-per-muscle vs the 10–20-set landmark**, and a one-tap **shareable progress card**.
 
 ## 📱 Install it on your phone (no Play Store)
 

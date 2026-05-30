@@ -264,19 +264,29 @@ async function renderToday() {
     html += `<div class="banner">🧘 Rest day — recovery is when muscle is built. Back tomorrow!</div>`;
   }
 
-  // Habit stats
+  // Streak message (forgiving, fitness-appropriate) + identity reinforcement
+  const atRisk = insights.week_streak_at_risk;
+  html += `<div class="banner" style="${atRisk ? "border-color:var(--orange);background:rgba(255,107,53,.08)" : ""};margin-top:14px">
+    ${esc(insights.streak_message || "")}</div>`;
+  if (insights.identity_line) {
+    html += `<div class="identity">${esc(insights.identity_line)}</div>`;
+  }
+
+  // Habit stats — lead with the week streak (rest-day safe)
   const goalPct = insights.weekly_goal ? Math.min(100, Math.round(insights.week_sessions / insights.weekly_goal * 100)) : 0;
   let trend = "—", tcolor = "var(--muted)";
   if (insights.volume_trend_pct != null) {
     trend = (insights.volume_trend_pct >= 0 ? "▲ " : "▼ ") + Math.abs(insights.volume_trend_pct) + "%";
     tcolor = insights.volume_trend_pct >= 0 ? "var(--green)" : "var(--orange)";
   }
+  const wkFlame = insights.week_streak > 0 ? "🔥" : "🌱";
   html += `<div class="section-title">Your Habit</div>
     <div class="stat-grid">
-      <div class="stat"><div class="stat-big">${insights.current_streak > 0 ? "🔥" : "💤"} ${insights.current_streak}</div><div class="stat-label">Day Streak</div><div class="stat-sub">Best ${insights.longest_streak}</div></div>
+      <div class="stat"><div class="stat-big">${wkFlame} ${insights.week_streak}</div><div class="stat-label">Week Streak</div><div class="stat-sub">Best ${insights.longest_week_streak} · 🔥${insights.current_streak}d</div></div>
       <div class="stat"><div class="stat-big">${insights.week_sessions}/${insights.weekly_goal}</div><div class="stat-label">Weekly Goal</div><div class="track"><div class="fill" style="width:${goalPct}%"></div></div></div>
       <div class="stat"><div class="stat-big" style="color:${tcolor}">${trend}</div><div class="stat-label">Vol vs Last Wk</div><div class="stat-sub">${Math.round(insights.week_volume).toLocaleString()} kg</div></div>
-    </div>`;
+    </div>
+    <button class="btn btn-ghost btn-sm" id="share-btn" style="margin-top:10px">📤 Share my progress</button>`;
 
   // Weekly review
   html += `<div class="section-title">This Week with Your Coach</div>
@@ -328,6 +338,40 @@ async function renderToday() {
     try { await api("/body", "POST", { weight_kg: Math.round(kg * 100) / 100 }); toast("Weight logged 📈"); $("#bw").value = ""; }
     catch (e) { toast(e.message); }
   };
+
+  const shareBtn = $("#share-btn");
+  if (shareBtn) shareBtn.onclick = () => shareProgress(shareBtn);
+}
+
+// Growth loop: share a server-rendered progress card. Uses the Web Share API
+// (with the image file) when available, else downloads / opens the PNG.
+async function shareProgress(btn) {
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = "Preparing…";
+  try {
+    const resp = await fetch("/api/share/card.png?t=" + Date.now());
+    const blob = await resp.blob();
+    const file = new File([blob], "cogym-progress.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: "My CoGym progress",
+        text: "Building the habit with my CoGym AI coach 💪",
+      });
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "cogym-progress.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Progress card saved 📤");
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") toast("Couldn't share: " + e.message);
+  }
+  btn.disabled = false;
+  btn.textContent = original;
 }
 
 function celebrate(achievements) {
@@ -421,10 +465,11 @@ function sparkline(values, color = "#00FF87") {
 
 async function renderProgress() {
   root().innerHTML = header() + spinner();
-  let insights, allAch, body, names;
+  let insights, allAch, body, names, volume;
   try {
-    [insights, allAch, body, names] = await Promise.all([
-      api("/coach/insights"), api("/achievements/all"), api("/body"), api("/exercises/names"),
+    [insights, allAch, body, names, volume] = await Promise.all([
+      api("/coach/insights"), api("/achievements/all"), api("/body"),
+      api("/exercises/names"), api("/coach/volume"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">${esc(e.message)}</div>`;
@@ -442,6 +487,31 @@ async function renderProgress() {
     const m = insights.next_milestone;
     const pct = Math.min(100, Math.round(m.current / m.target * 100));
     html += `<div class="card"><div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">${esc(m.label)}</span><span style="color:var(--green)">${m.current}/${m.target}</span></div><div class="track" style="margin-top:8px"><div class="fill" style="width:${pct}%"></div></div></div>`;
+  }
+
+  // Weekly volume per muscle vs the 10-20 set landmark (real coaching = competence)
+  html += `<div class="section-title">Weekly Volume by Muscle</div>`;
+  const trained = volume.muscles.filter((m) => m.sets > 0);
+  if (trained.length) {
+    const colors = { under: "var(--blue)", optimal: "var(--green)", high: "var(--orange)" };
+    const tags = { under: "build up", optimal: "optimal", high: "high" };
+    html += `<div class="card">`;
+    html += `<div class="muted" style="font-size:.8rem;margin-bottom:10px">Target: ${volume.optimal_low}–${volume.optimal_high} sets/muscle/week</div>`;
+    trained.forEach((m) => {
+      const pct = Math.min(100, Math.round(m.sets / volume.optimal_high * 100));
+      const c = colors[m.status];
+      html += `<div style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px">
+          <span style="text-transform:capitalize">${esc(m.muscle)}</span>
+          <span style="color:${c}">${m.sets} sets · ${tags[m.status]}</span>
+        </div>
+        <div class="track"><div class="fill" style="width:${pct}%;background:${c}"></div></div>
+      </div>`;
+    });
+    html += `<div class="muted" style="font-size:.78rem;margin-top:8px">${esc(volume.note)}</div>`;
+    html += `</div>`;
+  } else {
+    html += `<div class="card muted">${esc(volume.note)}</div>`;
   }
 
   // Bodyweight

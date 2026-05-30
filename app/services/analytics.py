@@ -167,6 +167,85 @@ def prs_in_week(db: Session, ref: date | None = None) -> list[str]:
     return prs
 
 
+def week_streak(db: Session, goal: int, today: date | None = None) -> dict:
+    """Consecutive weeks meeting the training goal, with a one-week 'rest week' grace.
+
+    Designed for lifting: rest days never break it, and a single missed week is
+    forgiven (the honest, guilt-free version of a streak freeze). The current week
+    only counts once the goal is met, but a not-yet-met current week never *breaks*
+    an existing streak — it just flags it as at-risk.
+    """
+    today = today or date.today()
+    goal = max(1, goal)
+
+    def sessions(offset: int) -> int:
+        return sessions_in_week(db, today - timedelta(days=7 * offset))
+
+    cur = sessions(0)
+    streak = 0
+    offset = 1
+    if cur >= goal:
+        streak = 1  # current week already secured
+
+    grace_used = False
+    while True:
+        s = sessions(offset)
+        if s >= goal:
+            streak += 1
+            offset += 1
+        elif not grace_used and streak > 0:
+            grace_used = True  # forgive one rest week, keep looking back
+            offset += 1
+        else:
+            break
+
+    at_risk = cur < goal and streak >= 1
+    return {
+        "week_streak": streak,
+        "week_streak_at_risk": at_risk,
+        "week_streak_grace_used": grace_used,
+        "week_sessions": cur,
+        "weekly_goal": goal,
+    }
+
+
+def longest_week_streak(db: Session, goal: int, today: date | None = None) -> int:
+    """Best-ever run of consecutive goal-meeting weeks (no grace — the clean record)."""
+    today = today or date.today()
+    goal = max(1, goal)
+    dates = all_workout_dates(db)
+    if not dates:
+        return 0
+    earliest = min(dates)
+    weeks_back = (today - earliest).days // 7 + 1
+    best = run = 0
+    for offset in range(weeks_back, -1, -1):
+        if sessions_in_week(db, today - timedelta(days=7 * offset)) >= goal:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    return best
+
+
+def weekly_volume_by_muscle(db: Session, ref: date | None = None) -> dict[str, int]:
+    """Total working sets per muscle group this week (via the exercise library map)."""
+    from app.services import exercise_library
+
+    ref = ref or date.today()
+    start, end = _week_bounds(ref)
+    rows = db.execute(
+        select(Exercise.name, Exercise.sets)
+        .join(Workout, Exercise.workout_id == Workout.id)
+        .where(Workout.date >= start, Workout.date <= end)
+    ).all()
+    counts: dict[str, int] = {}
+    for name, sets in rows:
+        for muscle in exercise_library.muscles_for(name):
+            counts[muscle] = counts.get(muscle, 0) + int(sets)
+    return counts
+
+
 def last_workout(db: Session) -> Workout | None:
     return db.execute(select(Workout).order_by(Workout.date.desc())).scalars().first()
 
