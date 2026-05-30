@@ -9,9 +9,9 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.db.models import UserProfile
 from app.schemas.workout import CoachInsights, Milestone, PlannedExercise, TodayPlan
 from app.services import analytics, exercise_library, profile_service
-from app.db.models import UserProfile
 
 _BUCKET_LABELS = {
     "push": "Push",
@@ -74,7 +74,8 @@ def _progressive_target(db: Session, name: str, fatigued: bool) -> tuple[float |
 
 
 def _readiness(db: Session, today: date) -> tuple[str, str]:
-    recent = analytics.days_trained_recently(db, lookback=3, today=today)
+    # Look at the three days *before* today — three in a row signals accumulated fatigue.
+    recent = analytics.days_trained_before_today(db, lookback=3, today=today)
     if recent >= 3:
         return "fatigued", "You've trained 3 days straight. Consider a lighter session or rest."
     if recent == 2:
@@ -116,7 +117,10 @@ def get_today_plan(db: Session) -> TodayPlan:
 
     bucket = _next_bucket(db, profile.preferred_style)
     label = _BUCKET_LABELS.get(bucket, "Full Body")
-    chosen = exercise_library.pick_exercises(bucket, equipment, profile.experience_level)
+    known = analytics.logged_exercise_names(db)
+    chosen = exercise_library.pick_exercises(
+        bucket, equipment, profile.experience_level, prioritize=known
+    )
     c_sets, c_reps, a_sets, a_reps = exercise_library.scheme_for(profile.goal)
     fatigued = readiness == "fatigued"
 

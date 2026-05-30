@@ -116,11 +116,25 @@ def session_size(experience: str) -> int:
     return _SESSION_SIZE.get(experience, 4)
 
 
-def pick_exercises(bucket: str, equipment: list[str], experience: str) -> list[Ex]:
-    """Pick a balanced session for a bucket: compounds first, then accessories."""
+def pick_exercises(
+    bucket: str,
+    equipment: list[str],
+    experience: str,
+    prioritize: set[str] | None = None,
+) -> list[Ex]:
+    """Pick a balanced session for a bucket: compounds first, then accessories.
+
+    Exercises the user already trains (`prioritize`) are surfaced first within
+    their group, so the plan feels continuous and progression stays visible.
+    """
+    prioritize = prioritize or set()
+
+    def _rank(e: Ex) -> int:
+        return 0 if e.name in prioritize else 1
+
     pool = [e for e in available_exercises(equipment) if bucket in e.buckets]
-    compounds = [e for e in pool if e.compound]
-    accessories = [e for e in pool if not e.compound]
+    compounds = sorted([e for e in pool if e.compound], key=_rank)
+    accessories = sorted([e for e in pool if not e.compound], key=_rank)
 
     size = session_size(experience)
     n_compound = min(len(compounds), max(2, size - 2))

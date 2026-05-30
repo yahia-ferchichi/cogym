@@ -1,9 +1,11 @@
 """Centralized API client for all backend calls."""
 
+import os
+
 import requests
 import streamlit as st
 
-API_BASE = "http://localhost:8000/api"
+API_BASE = os.environ.get("COGYM_API_BASE", "http://localhost:8000").rstrip("/") + "/api"
 TIMEOUT = 30
 TIMEOUT_LONG = 60
 

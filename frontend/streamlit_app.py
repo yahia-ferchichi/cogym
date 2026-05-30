@@ -111,10 +111,11 @@ with st.sidebar:
 
         render_settings()
 
-    if not profile.get("is_premium"):
-        if st.button("⭐ Upgrade to Pro", key="sidebar_pro", use_container_width=True):
-            st.session_state.show_premium = True
-            st.rerun()
+    if not profile.get("is_premium") and st.button(
+        "⭐ Upgrade to Pro", key="sidebar_pro", use_container_width=True
+    ):
+        st.session_state.show_premium = True
+        st.rerun()
 
 # --- Main navigation ---------------------------------------------------------
 tab_today, tab_plan, tab_progress = st.tabs(["🏠 TODAY", "📅 PLAN", "📊 PROGRESS"])

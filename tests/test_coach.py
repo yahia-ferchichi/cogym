@@ -1,0 +1,195 @@
+"""Tests for the coach foundation: profiles, analytics, achievements, plan engine."""
+
+from datetime import date, timedelta
+
+from app.db.models import Exercise, Workout
+from app.services import achievements, analytics, coach_service, profile_service
+
+
+def _add_workout(db, d: date, exercises: list[tuple]):
+    """exercises: list of (name, sets, reps, weight, rpe)."""
+    from app.services.metrics_engine import compute_and_store_metrics
+
+    w = Workout(date=d, raw_input="test")
+    for name, sets, reps, weight, rpe in exercises:
+        w.exercises.append(Exercise(name=name, sets=sets, reps=reps, weight=weight, rpe=rpe))
+    db.add(w)
+    db.flush()
+    compute_and_store_metrics(db, w.exercises, d)
+    db.commit()
+    return w
+
+
+# --- Profile -----------------------------------------------------------------
+
+
+class TestProfile:
+    def test_get_creates_default(self, client):
+        resp = client.get("/api/profile")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["onboarded"] is False
+        assert data["equipment"] == ["bodyweight"]
+
+    def test_onboard_marks_onboarded(self, client):
+        resp = client.post(
+            "/api/profile/onboard",
+            json={"name": "Sam", "goal": "get_stronger", "equipment": ["barbell"]},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["onboarded"] is True
+        assert data["name"] == "Sam"
+        assert data["goal"] == "get_stronger"
+        assert data["equipment"] == ["barbell"]
+
+    def test_update_profile(self, client):
+        client.post("/api/profile/onboard", json={"name": "A"})
+        resp = client.put("/api/profile", json={"training_frequency": 5, "units": "lb"})
+        assert resp.status_code == 200
+        assert resp.json()["training_frequency"] == 5
+        assert resp.json()["units"] == "lb"
+
+    def test_premium_toggle(self, client):
+        assert client.post("/api/profile/premium", json={"is_premium": True}).json()["is_premium"]
+        assert not client.post("/api/profile/premium", json={"is_premium": False}).json()[
+            "is_premium"
+        ]
+
+    def test_equipment_roundtrip(self, db_session):
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(db_session, p, {"equipment": ["barbell", "machine"]})
+        assert profile_service.equipment_list(p) == ["barbell", "machine"]
+
+
+# --- Analytics ---------------------------------------------------------------
+
+
+class TestAnalytics:
+    def test_streak_counts_consecutive_days(self, db_session):
+        today = date.today()
+        for i in range(3):
+            _add_workout(db_session, today - timedelta(days=i), [("squat", 3, 5, 100, 8)])
+        assert analytics.current_streak(db_session, today) == 3
+
+    def test_streak_breaks_on_gap(self, db_session):
+        today = date.today()
+        _add_workout(db_session, today, [("squat", 3, 5, 100, 8)])
+        _add_workout(db_session, today - timedelta(days=2), [("squat", 3, 5, 100, 8)])
+        assert analytics.current_streak(db_session, today) == 1
+
+    def test_streak_zero_when_stale(self, db_session):
+        old = date.today() - timedelta(days=10)
+        _add_workout(db_session, old, [("squat", 3, 5, 100, 8)])
+        assert analytics.current_streak(db_session, date.today()) == 0
+
+    def test_weekly_sessions_and_volume(self, db_session):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        _add_workout(db_session, monday, [("bench press", 4, 10, 50, 8)])  # 2000
+        assert analytics.sessions_in_week(db_session, today) == 1
+        assert analytics.volume_in_week(db_session, today) == 2000.0
+
+    def test_pr_detection_in_week(self, db_session):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        _add_workout(db_session, monday, [("deadlift", 1, 5, 140, 9)])
+        assert "deadlift" in analytics.prs_in_week(db_session, today)
+
+    def test_last_set_lookup(self, db_session):
+        today = date.today()
+        _add_workout(db_session, today - timedelta(days=3), [("squat", 3, 5, 90, 7)])
+        _add_workout(db_session, today, [("squat", 3, 5, 100, 8)])
+        last = analytics.last_set_for_exercise(db_session, "squat")
+        assert last.weight == 100
+
+
+# --- Achievements ------------------------------------------------------------
+
+
+class TestAchievements:
+    def test_first_workout_unlocks(self, db_session):
+        p = profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        new = achievements.check_achievements(db_session, p)
+        db_session.commit()
+        keys = {a.key for a in new}
+        assert "first_workout" in keys
+
+    def test_no_duplicate_unlocks(self, db_session):
+        p = profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        achievements.check_achievements(db_session, p)
+        db_session.commit()
+        second = achievements.check_achievements(db_session, p)
+        db_session.commit()
+        assert all(a.key != "first_workout" for a in second)
+
+    def test_all_definitions_endpoint(self, client):
+        resp = client.get("/api/achievements/all")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 11
+        assert all("unlocked" in d for d in data)
+
+
+# --- Coach plan & insights ---------------------------------------------------
+
+
+class TestCoach:
+    def test_today_plan_for_fresh_user(self, db_session):
+        profile_service.get_or_create(db_session)
+        plan = coach_service.get_today_plan(db_session)
+        assert plan.exercises  # a fresh, non-fatigued user gets a plan
+        assert plan.readiness == "fresh"
+
+    def test_already_trained_today(self, db_session):
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        plan = coach_service.get_today_plan(db_session)
+        assert plan.already_trained is True
+        assert plan.focus == "Done"
+
+    def test_fatigued_user_gets_rest(self, db_session):
+        profile_service.get_or_create(db_session)
+        today = date.today()
+        # 3 days trained in last 3 days, but not today -> fatigued rest recommendation
+        for i in range(1, 4):
+            _add_workout(db_session, today - timedelta(days=i), [("squat", 3, 5, 100, 8)])
+        plan = coach_service.get_today_plan(db_session)
+        assert plan.readiness == "fatigued"
+        assert plan.exercises == []
+
+    def test_progressive_overload_bumps_easy_sets(self, db_session):
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"preferred_style": "full_body", "equipment": ["barbell"]}
+        )
+        # Last squat felt easy (RPE 6) a few days ago -> coach should suggest more load
+        _add_workout(db_session, date.today() - timedelta(days=3), [("squat", 3, 5, 100, 6)])
+        plan = coach_service.get_today_plan(db_session)
+        squat = next((e for e in plan.exercises if e.name == "squat"), None)
+        assert squat is not None
+        assert squat.target_weight > 100
+
+    def test_insights_endpoint(self, client):
+        client.post("/api/profile/onboard", json={"training_frequency": 3})
+        resp = client.get("/api/coach/insights")
+        assert resp.status_code == 200
+        assert resp.json()["weekly_goal"] == 3
+
+    def test_today_endpoint(self, client):
+        client.post("/api/profile/onboard", json={"preferred_style": "push_pull_legs"})
+        resp = client.get("/api/coach/today")
+        assert resp.status_code == 200
+        assert "focus" in resp.json()
+
+    def test_accept_plan_creates_workout(self, client):
+        client.post("/api/profile/onboard", json={"equipment": ["barbell", "dumbbell"]})
+        resp = client.post("/api/coach/accept-plan")
+        assert resp.status_code == 200
+        assert len(resp.json()["exercises"]) > 0
+        # It should appear as today's workout
+        today = date.today().isoformat()
+        by_date = client.get(f"/api/workouts/by-date/{today}").json()
+        assert by_date is not None

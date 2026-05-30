@@ -1,6 +1,8 @@
 # CoGym
 
-**AI-powered workout copilot** — log workouts in natural language, get structured metrics and intelligent training suggestions.
+**Your AI fitness coach** — opens on _"what should I do today?"_, builds you a personalized daily
+plan, tracks your progress, and keeps you consistent. Log workouts in plain English; get honest
+metrics, streaks, achievements, and adaptive coaching.
 
 [![CI](https://github.com/yahiaferchichi/cogym/actions/workflows/ci.yml/badge.svg)](https://github.com/yahiaferchichi/cogym/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
@@ -11,13 +13,25 @@
 
 ## What It Does
 
-Type your workout in plain English. The LLM parses it into structured data, stores it in SQLite, computes performance metrics deterministically, and suggests your next session.
+CoGym is a coach, not just a logbook. After a 30-second onboarding (goal, experience, frequency,
+equipment, split), it greets you each day with a **personalized plan** and a reason to train:
 
-```
-"Bench press 4x8 at 80kg RPE 8, squats 3x5 at 120kg"
-```
+- **TODAY home** — a profile-aware daily plan with readiness guidance, split rotation, and honest
+  progressive overload. Start the session in one tap. The plan engine is deterministic, so it's
+  instant, free, and never hallucinates.
+- **Habit loop** — day streaks, weekly-goal progress, a weekly review, achievements, and PR
+  celebrations that fire the moment you hit one.
+- **Natural-language logging** — type it, the LLM structures it:
 
-↓ LLM parses → stores → computes metrics → tracks progress → suggests next workout
+  ```
+  "Bench press 4x8 at 80kg RPE 8, squats 3x5 at 120kg"
+  ```
+
+- **AI coach chat** — personalized with your full profile and recent training.
+- **Progress** — e1RM progression, volume, PR board, muscle distribution, achievement gallery.
+
+See `CURRENT_STATE_REPORT.md`, `PRODUCT_AUDIT.md`, `MONETIZATION_PLAN.md`, and `ROADMAP.md` for the
+product thinking behind it.
 
 ## Tech Stack
 
@@ -90,9 +104,20 @@ The API runs at `http://localhost:8000` and the UI at `http://localhost:8501`.
 | `GET` | `/api/workouts/{id}` | Get a single workout |
 | `GET` | `/api/metrics/{exercise_name}` | Get metrics history for an exercise |
 | `GET` | `/api/exercises/names` | List unique exercise names |
-| `POST` | `/api/suggest` | Generate next workout suggestion via LLM |
+| `POST` | `/api/suggest` | Generate next workout suggestion via LLM (profile-aware) |
+| `POST` | `/api/chat` | AI coach chat (can log workouts, profile-aware) |
+| `GET` | `/api/profile` | Get the user profile (auto-creates default) |
+| `PUT` | `/api/profile` | Update profile fields |
+| `POST` | `/api/profile/onboard` | Complete onboarding (marks profile onboarded) |
+| `GET` | `/api/coach/today` | Personalized daily plan (deterministic) |
+| `GET` | `/api/coach/insights` | Streak, weekly goal, volume trend, PRs, weekly review |
+| `POST` | `/api/coach/accept-plan` | Log today's workout from the coach's plan |
+| `GET` | `/api/achievements` | Unlocked achievements |
+| `GET` | `/api/achievements/all` | All achievements with unlocked flags |
 
 Interactive docs available at `http://localhost:8000/docs` (Swagger UI).
+
+The Streamlit frontend reads `COGYM_API_BASE` (default `http://localhost:8000`) to locate the API.
 
 ## Metrics (Deterministic — No LLM)
 
@@ -163,15 +188,31 @@ cogym/
 │   ├── schemas/
 │   │   └── workout.py          # Pydantic request/response models
 │   ├── services/
-│   │   ├── llm_service.py      # LLM calls via LiteLLM (parse + suggest)
-│   │   └── metrics_engine.py   # Deterministic metrics: volume, e1RM, fatigue
+│   │   ├── llm_service.py      # LLM calls via LiteLLM (parse, suggest, chat — profile-aware)
+│   │   ├── metrics_engine.py   # Deterministic metrics: volume, e1RM, fatigue
+│   │   ├── analytics.py        # Pure stats: streaks, weekly volume/sessions, PRs
+│   │   ├── exercise_library.py # Movement library powering the deterministic coach
+│   │   ├── coach_service.py    # Daily plan + insights engine ("what do I do today?")
+│   │   ├── achievements.py     # Honest, history-based milestone engine
+│   │   ├── profile_service.py  # User profile persistence
+│   │   └── seed_data.py        # Example training data
 │   └── api/
 │       └── routes.py           # API route handlers
 ├── frontend/
-│   └── streamlit_app.py        # Streamlit UI with Plotly charts
+│   ├── streamlit_app.py        # App shell: onboarding gate + TODAY/PLAN/PROGRESS nav
+│   └── components/
+│       ├── today.py            # Coach-first home (daily plan, streak, achievements)
+│       ├── onboarding.py       # First-run personalization wizard
+│       ├── dashboard.py        # PLAN: week view + editable workout table
+│       ├── stats.py            # PROGRESS: charts, PR board, achievement gallery
+│       ├── settings.py         # Profile editor + Pro upgrade screen
+│       ├── chat_widget.py      # Floating AI coach chat
+│       ├── muscle_map.py       # Exercise → muscle-group mapping
+│       └── api_client.py       # Backend client (COGYM_API_BASE configurable)
 └── tests/
     ├── conftest.py             # Fixtures: in-memory DB, test client
     ├── test_api.py             # API endpoint tests (mocked LLM)
+    ├── test_coach.py           # Coach, analytics, achievements, profile tests
     ├── test_metrics_engine.py  # Metrics pure function tests
     └── test_schemas.py         # Pydantic schema validation tests
 ```

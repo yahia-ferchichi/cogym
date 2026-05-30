@@ -117,6 +117,27 @@ def days_trained_recently(db: Session, lookback: int = 3, today: date | None = N
     )
 
 
+def days_trained_before_today(db: Session, lookback: int = 3, today: date | None = None) -> int:
+    """Distinct training days in the `lookback` days *before* today (excludes today)."""
+    today = today or date.today()
+    start = today - timedelta(days=lookback)
+    end = today - timedelta(days=1)
+    return (
+        db.execute(
+            select(func.count(func.distinct(Workout.date))).where(
+                Workout.date >= start, Workout.date <= end
+            )
+        ).scalar()
+        or 0
+    )
+
+
+def logged_exercise_names(db: Session) -> set[str]:
+    """All exercise names the user has ever logged (lowercased)."""
+    rows = db.execute(select(Exercise.name).distinct()).scalars().all()
+    return {r.strip().lower() for r in rows}
+
+
 def trained_today(db: Session, today: date | None = None) -> bool:
     today = today or date.today()
     return db.execute(select(Workout.id).where(Workout.date == today)).first() is not None
