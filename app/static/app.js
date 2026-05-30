@@ -304,11 +304,20 @@ function switchView(view) {
   else if (view === "coach") renderCoach();
 }
 
+const LOGO_SVG = `<svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
+  <g fill="#00FF87">
+    <rect x="34" y="43" width="32" height="14" rx="7"/>
+    <rect x="22" y="31" width="11" height="38" rx="4"/>
+    <rect x="67" y="31" width="11" height="38" rx="4"/>
+    <rect x="11" y="37" width="9" height="26" rx="3"/>
+    <rect x="80" y="37" width="9" height="26" rx="3"/>
+  </g></svg>`;
+
 function header() {
   const p = App.state.profile;
   const pro = p.is_premium ? `<span class="pill pill-pro">PRO</span>` : "";
   return `<div class="app-header">
-    <div class="brand">CO<span>GYM</span></div>
+    <div class="brand-lockup">${LOGO_SVG}<div class="brand">CO<span>GYM</span></div></div>
     <div>${pro}</div>
   </div>`;
 }
@@ -332,6 +341,7 @@ function renderOnboarding() {
 
   root().innerHTML = `
     <div class="ob-hero">
+      <div class="ob-logo">${LOGO_SVG}</div>
       <h1>Welcome to CoGym</h1>
       <div class="tag">YOUR AI FITNESS COACH</div>
     </div>

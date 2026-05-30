@@ -46,6 +46,10 @@ button { font-family: inherit; cursor: pointer; }
 .app-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .app-header .brand { font-family: 'Oswald'; font-weight: 700; font-size: 1.5rem; letter-spacing: 3px; }
 .app-header .brand span { color: var(--green); }
+.brand-lockup { display: flex; align-items: center; gap: 9px; }
+.logo-mark { width: 30px; height: 30px; filter: drop-shadow(0 0 6px rgba(0,255,135,.35)); }
+.ob-logo .logo-mark { width: 64px; height: 64px; }
+.ob-logo { display: flex; justify-content: center; margin-bottom: 8px; }
 .pill { font-size: 0.65rem; font-weight: 700; letter-spacing: 1px; padding: 3px 9px; border-radius: 999px; }
 .pill-pro { background: var(--gold); color: #000; }
 .icon-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); width: 38px; height: 38px; border-radius: 10px; font-size: 1.1rem; }
