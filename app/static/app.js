@@ -479,8 +479,10 @@ async function renderToday() {
              <button class="btn btn-ghost" id="adjust-plan">🤖 Ask coach to adjust it</button>`;
   } else if (plan.already_trained) {
     html += `<div class="banner">✅ Today's session is logged. Recover well!</div>`;
+    html += recoveryCard();
   } else {
     html += `<div class="banner">🧘 Rest day — recovery is when muscle is built. Back tomorrow!</div>`;
+    html += recoveryCard();
   }
 
   // Streak message (forgiving, fitness-appropriate) + identity reinforcement
@@ -659,6 +661,20 @@ function openGoalModal() {
   el.querySelectorAll(".goal-preset").forEach((c) => {
     c.onclick = () => add(c.dataset.title, c.dataset.kind);
   });
+}
+
+function recoveryCard() {
+  const tips = [
+    "💤 Sleep 7–9h — most muscle is built while you rest.",
+    "🥩 Hit your protein: ~1.6–2.2 g per kg of bodyweight.",
+    "💧 Hydrate — pale-yellow urine is the target.",
+    "🚶 A light walk or 10-min mobility keeps blood flowing.",
+    "🧘 Gently stretch whatever's tight from your last session.",
+  ];
+  return `<div class="section-title">Recovery</div>
+    <div class="card"><div class="recovery-list">
+      ${tips.map((t) => `<div class="recovery-item">${t}</div>`).join("")}
+    </div></div>`;
 }
 
 function celebratePRs(prs) {

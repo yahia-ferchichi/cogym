@@ -170,6 +170,10 @@ textarea { min-height: 90px; resize: vertical; }
 .plate-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .plate-chip { background: var(--green); color: #07140d; font-family: 'Oswald'; font-weight: 700; border-radius: 8px; padding: 10px 14px; font-size: 1.05rem; }
 
+/* recovery */
+.recovery-list { display: flex; flex-direction: column; gap: 10px; }
+.recovery-item { color: #D8DCE4; font-size: .9rem; line-height: 1.35; padding-left: 2px; }
+
 /* goals */
 .goals-wrap { display: flex; flex-direction: column; gap: 8px; }
 .goal-chip { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 12px; padding: 11px 13px; }
