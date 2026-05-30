@@ -299,6 +299,7 @@ function switchView(view) {
   window.scrollTo(0, 0);
   if (view === "today") renderToday();
   else if (view === "log") renderLog();
+  else if (view === "explore") renderExplore();
   else if (view === "progress") renderProgress();
   else if (view === "coach") renderCoach();
 }
@@ -428,10 +429,10 @@ const READY = {
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements;
+  let plan, insights, achievements, goals;
   try {
-    [plan, insights, achievements] = await Promise.all([
-      api("/coach/today"), api("/coach/insights"), api("/achievements"),
+    [plan, insights, achievements, goals] = await Promise.all([
+      api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -479,6 +480,21 @@ async function renderToday() {
   if (insights.identity_line) {
     html += `<div class="identity">${esc(insights.identity_line)}</div>`;
   }
+
+  // Goals — what the user is building toward (feeds the AI coach)
+  html += `<div class="section-title">🎯 Your Goals <span class="muted" style="font-size:.68rem;font-weight:400">— the coach builds toward these</span></div>`;
+  html += `<div class="goals-wrap">`;
+  (goals || []).forEach((g) => {
+    html += `<div class="goal-chip ${g.done ? "done" : ""}">
+      <span class="goal-toggle" data-id="${g.id}">${g.done ? "✅" : "⭕"}</span>
+      <span class="goal-text">${esc(g.title)}</span>
+      <span class="goal-del" data-id="${g.id}">✕</span>
+    </div>`;
+  });
+  if (!(goals || []).length) {
+    html += `<div class="muted" style="font-size:.84rem;margin-bottom:8px">No goals yet. Add one — like a first muscle-up or a bodyweight bench — and your coach will work it in.</div>`;
+  }
+  html += `<button class="goal-add-btn" id="goal-add">＋ Add a goal</button></div>`;
 
   // Habit stats — lead with the week streak (rest-day safe)
   const goalPct = insights.weekly_goal ? Math.min(100, Math.round(insights.week_sessions / insights.weekly_goal * 100)) : 0;
@@ -531,6 +547,22 @@ async function renderToday() {
   root().innerHTML = html;
   bindGuides();
 
+  root().querySelectorAll(".goal-toggle").forEach((el) => {
+    el.onclick = async () => {
+      const g = (goals || []).find((x) => x.id === +el.dataset.id);
+      try { await api(`/goals/${el.dataset.id}`, "PUT", { done: !(g && g.done) }); renderToday(); }
+      catch (e) { toast(e.message); }
+    };
+  });
+  root().querySelectorAll(".goal-del").forEach((el) => {
+    el.onclick = async () => {
+      try { await api(`/goals/${el.dataset.id}`, "DELETE"); renderToday(); }
+      catch (e) { toast(e.message); }
+    };
+  });
+  const ga = $("#goal-add");
+  if (ga) ga.onclick = openGoalModal;
+
   const sb = $("#start-workout");
   if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);
   const ab = $("#adjust-plan");
@@ -577,6 +609,46 @@ async function shareProgress(btn) {
   }
   btn.disabled = false;
   btn.textContent = original;
+}
+
+const GOAL_PRESETS = [
+  ["skill", ["First pull-up", "First muscle-up", "L-sit", "Handstand", "Handstand push-up", "Pistol squat", "First dip"]],
+  ["strength", ["Bench bodyweight", "Squat 2× bodyweight", "Deadlift 100kg", "Pull-up + 20kg", "100kg bench"]],
+  ["body", ["Lose 5 kg", "Gain 5 kg muscle", "Visible abs"]],
+  ["habit", ["Train 4×/week", "30-day streak"]],
+];
+
+function openGoalModal() {
+  const groups = GOAL_PRESETS.map(([kind, items]) =>
+    `<div class="muted" style="font-size:.66rem;letter-spacing:1px;margin:12px 0 6px">${kind.toUpperCase()}</div>
+     <div class="chip-row">${items.map((t) => `<div class="chip goal-preset" data-kind="${kind}" data-title="${esc(t)}">${esc(t)}</div>`).join("")}</div>`
+  ).join("");
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">🎯 Add a goal</h3>
+      <p class="muted" style="font-size:.84rem;margin:0 0 8px">Pick one or type your own — your coach will work toward it.</p>
+      <div style="display:flex;gap:8px">
+        <input id="goal-input" placeholder="e.g. Front lever" maxlength="80" style="flex:1"/>
+        <button class="btn btn-sm" id="goal-save" style="width:auto;margin-top:0;padding:0 18px">Add</button>
+      </div>
+      ${groups}
+      <div style="height:8px"></div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+  const add = async (title, kind) => {
+    if (!title.trim()) return;
+    try { await api("/goals", "POST", { title: title.trim(), kind: kind || "custom" }); close(); renderToday(); toast("Goal added 🎯"); }
+    catch (e) { toast(e.message); }
+  };
+  el.querySelector("#goal-save").onclick = () => add(el.querySelector("#goal-input").value, "custom");
+  el.querySelectorAll(".goal-preset").forEach((c) => {
+    c.onclick = () => add(c.dataset.title, c.dataset.kind);
+  });
 }
 
 function celebratePRs(prs) {
@@ -1049,6 +1121,77 @@ async function renderProgress() {
     sel.onchange = loadEx;
     loadEx();
   }
+}
+
+// ----------------------------------------------------------------------------
+// EXPLORE — pick a muscle + equipment, discover exercises (with demos)
+// ----------------------------------------------------------------------------
+const EQUIP_NORM = {
+  barbell: "barbell", dumbbell: "dumbbell", cable: "machine", machine: "machine",
+  "body only": "bodyweight", kettlebells: "kettlebell", bands: "bands",
+};
+function normEquip(e) { return EQUIP_NORM[e] || "bodyweight"; }
+
+const EXPLORE_MUSCLES = ["chest", "back", "shoulders", "biceps", "triceps", "quads", "hamstrings", "glutes", "core", "calves"];
+
+function renderExplore() {
+  const guides = App.state.guides || {};
+  const profile = App.state.profile || {};
+  if (!App.state.exMuscle) App.state.exMuscle = "chest";
+  if (!App.state.exEquip) {
+    App.state.exEquip = new Set([...(profile.equipment || ["bodyweight"]), "bodyweight"]);
+  }
+  const muscle = App.state.exMuscle;
+  const allEquip = ["barbell", "dumbbell", "machine", "bodyweight", "kettlebell", "bands"];
+
+  let html = header();
+  html += `<div class="section-title" style="margin-top:0">Explore exercises</div>`;
+  html += `<p class="muted" style="font-size:.85rem;margin:0 0 10px">Pick a muscle and filter by what you've got. Tap any exercise for a demo + how-to.</p>`;
+
+  html += `<div class="chip-row" id="ex-muscles">` +
+    EXPLORE_MUSCLES.map((m) => `<div class="chip ${m === muscle ? "sel" : ""}" data-m="${m}">${m}</div>`).join("") + `</div>`;
+
+  html += `<div class="muted" style="font-size:.66rem;letter-spacing:1px;margin:12px 0 6px">EQUIPMENT</div>`;
+  html += `<div class="chip-row" id="ex-equip">` +
+    allEquip.map((e) => `<div class="chip ${App.state.exEquip.has(e) ? "sel" : ""}" data-e="${e}">${e}</div>`).join("") + `</div>`;
+
+  // filter
+  const matches = Object.entries(guides).filter(([_, g]) => {
+    const muscles = [...(g.primary || []), ...(g.secondary || [])];
+    const inMuscle = muscles.some((mm) => mm.toLowerCase().includes(muscle) || muscle.includes(mm.toLowerCase()));
+    return inMuscle && App.state.exEquip.has(normEquip(g.equipment));
+  });
+
+  html += `<div class="section-title">${matches.length} ${muscle} exercise${matches.length === 1 ? "" : "s"}</div>`;
+  html += `<div class="explore-list" id="ex-list">`;
+  if (!matches.length) {
+    html += `<div class="card muted">No matches for ${muscle} with that equipment. Try adding equipment above.</div>`;
+  } else {
+    matches.forEach(([name, g]) => {
+      html += `<div class="ex-row" data-guide="${esc(name)}">
+        <img class="ex-thumb" src="${g.gif}" loading="lazy" alt="">
+        <div class="ex-info">
+          <div class="ex-name">${esc(name)}</div>
+          <div class="ex-meta">${esc(normEquip(g.equipment))} · ${(g.primary || []).join(", ")}</div>
+        </div>
+        <span class="ex-go">▶</span>
+      </div>`;
+    });
+  }
+  html += `</div>`;
+  root().innerHTML = html;
+  bindGuides();
+
+  root().querySelectorAll("#ex-muscles .chip").forEach((c) => {
+    c.onclick = () => { App.state.exMuscle = c.dataset.m; renderExplore(); };
+  });
+  root().querySelectorAll("#ex-equip .chip").forEach((c) => {
+    c.onclick = () => {
+      const e = c.dataset.e;
+      if (App.state.exEquip.has(e)) App.state.exEquip.delete(e); else App.state.exEquip.add(e);
+      renderExplore();
+    };
+  });
 }
 
 // ----------------------------------------------------------------------------

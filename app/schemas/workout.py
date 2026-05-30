@@ -154,6 +154,27 @@ class ProfileResponse(ProfileBase):
     model_config = {"from_attributes": True}
 
 
+# --- Goal schemas ---
+
+
+class GoalCreate(BaseModel):
+    title: str
+    kind: str = "skill"
+
+
+class GoalUpdate(BaseModel):
+    title: str | None = None
+    done: bool | None = None
+
+
+class GoalResponse(BaseModel):
+    id: int
+    title: str
+    kind: str
+    done: bool
+    model_config = {"from_attributes": True}
+
+
 # --- Achievement schemas ---
 
 

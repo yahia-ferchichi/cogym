@@ -11,6 +11,7 @@ from app.db.models import (  # noqa: F401
     ComputedMetric,
     Exercise,
     ExerciseSet,
+    Goal,
     UserProfile,
     Workout,
 )

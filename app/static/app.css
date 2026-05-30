@@ -166,6 +166,27 @@ textarea { min-height: 90px; resize: vertical; }
 .plate-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .plate-chip { background: var(--green); color: #07140d; font-family: 'Oswald'; font-weight: 700; border-radius: 8px; padding: 10px 14px; font-size: 1.05rem; }
 
+/* goals */
+.goals-wrap { display: flex; flex-direction: column; gap: 8px; }
+.goal-chip { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 12px; padding: 11px 13px; }
+.goal-chip.done { opacity: .55; border-left-color: var(--green); }
+.goal-chip.done .goal-text { text-decoration: line-through; }
+.goal-toggle { cursor: pointer; font-size: 1rem; }
+.goal-text { flex: 1; font-weight: 600; font-size: .92rem; }
+.goal-del { color: var(--muted); cursor: pointer; font-size: .8rem; padding: 4px; }
+.goal-add-btn { background: transparent; border: 1px dashed var(--border); color: var(--gold); border-radius: 12px; padding: 11px; font-weight: 600; font-size: .85rem; }
+.goal-add-btn:active { border-color: var(--gold); }
+
+/* explore */
+.explore-list { display: flex; flex-direction: column; gap: 8px; }
+.ex-row { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; cursor: pointer; }
+.ex-row:active { background: var(--surface-2); }
+.ex-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #000; flex-shrink: 0; }
+.ex-info { flex: 1; min-width: 0; }
+.ex-name { font-weight: 600; text-transform: capitalize; }
+.ex-meta { color: var(--muted); font-size: .74rem; text-transform: capitalize; margin-top: 2px; }
+.ex-go { color: var(--green); font-size: .8rem; }
+
 /* training calendar heatmap */
 .cal-grid { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
 .cal-cell { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); }

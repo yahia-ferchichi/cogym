@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.db.models import BodyMetric, ComputedMetric, Exercise, ExerciseSet, Workout
+from app.db.models import BodyMetric, ComputedMetric, Exercise, ExerciseSet, Goal, Workout
 from app.schemas.workout import (
     AchievementResponse,
     BodyMetricCreate,
@@ -20,6 +20,9 @@ from app.schemas.workout import (
     ExerciseBase,
     ExerciseResponse,
     ExerciseUpdate,
+    GoalCreate,
+    GoalResponse,
+    GoalUpdate,
     LogDetailedRequest,
     LogSessionRequest,
     MetricResponse,
@@ -271,6 +274,49 @@ def set_premium(payload: dict, db: DB):
     db.commit()
     db.refresh(profile)
     return profile_service.to_dict(profile)
+
+
+# --- Goals ---
+
+
+@router.get("/goals", response_model=list[GoalResponse])
+def list_goals(db: DB):
+    stmt = select(Goal).order_by(Goal.done.asc(), Goal.id.desc())
+    return db.execute(stmt).scalars().all()
+
+
+@router.post("/goals", response_model=GoalResponse)
+def create_goal(goal: GoalCreate, db: DB):
+    g = Goal(title=goal.title.strip()[:120], kind=goal.kind)
+    db.add(g)
+    db.commit()
+    db.refresh(g)
+    return g
+
+
+@router.put("/goals/{goal_id}", response_model=GoalResponse)
+def update_goal(goal_id: int, update: GoalUpdate, db: DB):
+    g = db.get(Goal, goal_id)
+    if not g:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    data = update.model_dump(exclude_unset=True)
+    if "title" in data and data["title"] is not None:
+        g.title = data["title"].strip()[:120]
+    if "done" in data and data["done"] is not None:
+        g.done = data["done"]
+    db.commit()
+    db.refresh(g)
+    return g
+
+
+@router.delete("/goals/{goal_id}")
+def delete_goal(goal_id: int, db: DB):
+    g = db.get(Goal, goal_id)
+    if not g:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    db.delete(g)
+    db.commit()
+    return {"detail": "Goal deleted"}
 
 
 # --- Coach ---

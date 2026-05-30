@@ -132,16 +132,34 @@ def _profile_summary(db: Session) -> str:
 
         p = profile_service.get_or_create(db)
         if not p.onboarded:
-            return "User has not completed onboarding yet — assume a general beginner."
-        goal = exercise_library.GOALS.get(p.goal, p.goal)
-        level = exercise_library.EXPERIENCE_LEVELS.get(p.experience_level, p.experience_level)
-        style = exercise_library.STYLES.get(p.preferred_style, p.preferred_style)
-        equip = ", ".join(profile_service.equipment_list(p))
-        name = f"{p.name}, " if p.name else ""
-        return (
-            f"User profile: {name}goal = {goal}, level = {level}, "
-            f"trains {p.training_frequency}x/week, style = {style}, equipment = {equip}."
-        )
+            summary = "User has not completed onboarding yet — assume a general beginner."
+        else:
+            goal = exercise_library.GOALS.get(p.goal, p.goal)
+            level = exercise_library.EXPERIENCE_LEVELS.get(p.experience_level, p.experience_level)
+            style = exercise_library.STYLES.get(p.preferred_style, p.preferred_style)
+            equip = ", ".join(profile_service.equipment_list(p))
+            name = f"{p.name}, " if p.name else ""
+            summary = (
+                f"User profile: {name}goal = {goal}, level = {level}, "
+                f"trains {p.training_frequency}x/week, style = {style}, equipment = {equip}."
+            )
+        goals = _active_goals(db)
+        if goals:
+            summary += (
+                f" The user is actively working toward these goals: {goals}. "
+                "Where it fits, include accessory or skill work that moves them toward these goals."
+            )
+        return summary
+    except Exception:
+        return ""
+
+
+def _active_goals(db: Session) -> str:
+    try:
+        from app.db.models import Goal
+
+        rows = db.execute(select(Goal.title).where(Goal.done.is_(False))).scalars().all()
+        return ", ".join(rows[:8])
     except Exception:
         return ""
 

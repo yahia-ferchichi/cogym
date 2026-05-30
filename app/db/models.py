@@ -98,6 +98,20 @@ class Achievement(Base):
     unlocked_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
 
 
+class Goal(Base):
+    """An aspirational training goal (e.g. first muscle-up, L-sit, bench bodyweight).
+
+    Tells the coach what to build toward — fed into AI suggestions and chat."""
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, default="skill")  # skill | strength | body | habit
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
+
+
 class BodyMetric(Base):
     """A bodyweight log entry — one per date (upserted). Stored in kg."""
 

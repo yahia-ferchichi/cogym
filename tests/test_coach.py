@@ -184,6 +184,27 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_goals_crud(self, client):
+        assert client.get("/api/goals").json() == []
+        g = client.post("/api/goals", json={"title": "First muscle-up", "kind": "skill"}).json()
+        assert g["title"] == "First muscle-up" and g["done"] is False
+        client.post("/api/goals", json={"title": "Bench bodyweight", "kind": "strength"})
+        assert len(client.get("/api/goals").json()) == 2
+        upd = client.put(f"/api/goals/{g['id']}", json={"done": True}).json()
+        assert upd["done"] is True
+        assert client.delete(f"/api/goals/{g['id']}").status_code == 200
+        assert len(client.get("/api/goals").json()) == 1
+
+    def test_goals_feed_ai_context(self, db_session):
+        from app.db.models import Goal
+        from app.services import profile_service
+        from app.services.llm_service import _profile_summary
+        profile_service.get_or_create(db_session)
+        db_session.add(Goal(title="L-sit", kind="skill"))
+        db_session.commit()
+        summary = _profile_summary(db_session)
+        assert "L-sit" in summary
+
     def test_week_streak_counts_weeks_hitting_goal(self, db_session):
         from app.services import coach_service
         p = profile_service.get_or_create(db_session)
