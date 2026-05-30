@@ -158,6 +158,21 @@ class Milestone(BaseModel):
     target: int
 
 
+class BodyMetricCreate(BaseModel):
+    weight_kg: float
+    note: str | None = None
+    # Defaults to today server-side; kept simple since a weigh-in is "now".
+    entry_date: date | None = None
+
+
+class BodyMetricResponse(BaseModel):
+    id: int
+    date: date
+    weight_kg: float
+    note: str | None
+    model_config = {"from_attributes": True}
+
+
 class CoachInsights(BaseModel):
     current_streak: int
     longest_streak: int

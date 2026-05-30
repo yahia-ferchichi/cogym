@@ -24,7 +24,9 @@ The product flipped from a **workout logger** to an **AI coach**:
 - **Deterministic coach engine** — daily plans never depend on the LLM, so they're instant,
   free, and never hallucinate; the LLM adds optional flavor.
 - **Monetization scaffold** — Pro tier screen, pricing, value-first upgrade nudges, `is_premium`.
-- **Config** — `COGYM_API_BASE` env var for the frontend; 21 new tests (75 total, all passing).
+- **Bodyweight tracking** — sidebar quick-log + 7-day moving-average trend chart in Progress; a
+  reason to open the app on rest days (the photos/macros depth remains a Pro item below).
+- **Config** — `COGYM_API_BASE` env var for the frontend; 24 new tests (78 total, all passing).
 
 ---
 
@@ -53,9 +55,9 @@ The product flipped from a **workout logger** to an **AI coach**:
 - **Impact 5 / Effort 4 / Risk 3.** Generate a periodized mesocycle that auto-adjusts to logged
   performance. The headline reason to pay for Pro.
 
-### 5. Body-weight, photos & macro tracking
-- **Impact 4 / Effort 3 / Risk 2.** Major retention + Pro hook; weight trend is a daily check-in
-  reason even on rest days. New `BodyMetric` model + charts.
+### 5. Progress photos & macro tracking _(bodyweight ✅ shipped)_
+- **Impact 4 / Effort 3 / Risk 2.** Bodyweight logging + trend is shipped. Next: progress photos
+  and macro/calorie targets to complete the body-composition picture (strong Pro hook).
 
 ### 6. Plateau detection & smart deloads
 - **Impact 4 / Effort 3 / Risk 3.** Flag stalled e1RM, recommend deloads. Real coaching value and a

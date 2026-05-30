@@ -114,6 +114,9 @@ The API runs at `http://localhost:8000` and the UI at `http://localhost:8501`.
 | `POST` | `/api/coach/accept-plan` | Log today's workout from the coach's plan |
 | `GET` | `/api/achievements` | Unlocked achievements |
 | `GET` | `/api/achievements/all` | All achievements with unlocked flags |
+| `POST` | `/api/body` | Log/upsert today's bodyweight (kg) |
+| `GET` | `/api/body` | Bodyweight history |
+| `GET` | `/api/body/latest` | Most recent bodyweight entry |
 
 Interactive docs available at `http://localhost:8000/docs` (Swagger UI).
 

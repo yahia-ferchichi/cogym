@@ -9,9 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.db.models import ComputedMetric, Exercise, Workout
+from app.db.models import BodyMetric, ComputedMetric, Exercise, Workout
 from app.schemas.workout import (
     AchievementResponse,
+    BodyMetricCreate,
+    BodyMetricResponse,
     ChatRequest,
     ChatResponse,
     CoachInsights,
@@ -313,3 +315,36 @@ def all_achievements(db: DB):
     return [
         {**d, "unlocked": d["key"] in unlocked} for d in achievements.all_definitions()
     ]
+
+
+# --- Body metrics ---
+
+
+@router.post("/body", response_model=BodyMetricResponse)
+def log_bodyweight(entry: BodyMetricCreate, db: DB):
+    """Log (or update) today's bodyweight. One entry per date."""
+    entry_date = entry.entry_date or date.today()
+    existing = db.execute(select(BodyMetric).where(BodyMetric.date == entry_date)).scalars().first()
+    if existing:
+        existing.weight_kg = entry.weight_kg
+        existing.note = entry.note
+        db.commit()
+        db.refresh(existing)
+        return existing
+    metric = BodyMetric(date=entry_date, weight_kg=entry.weight_kg, note=entry.note)
+    db.add(metric)
+    db.commit()
+    db.refresh(metric)
+    return metric
+
+
+@router.get("/body", response_model=list[BodyMetricResponse])
+def list_bodyweight(db: DB):
+    stmt = select(BodyMetric).order_by(BodyMetric.date.asc())
+    return db.execute(stmt).scalars().all()
+
+
+@router.get("/body/latest", response_model=BodyMetricResponse | None)
+def latest_bodyweight(db: DB):
+    stmt = select(BodyMetric).order_by(BodyMetric.date.desc())
+    return db.execute(stmt).scalars().first()

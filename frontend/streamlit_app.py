@@ -95,6 +95,28 @@ with st.sidebar:
             st.warning("Enter a workout first.")
 
     st.markdown("---")
+    st.markdown("#### ⚖️ Today's Bodyweight")
+    _units = profile.get("units", "kg")
+    _latest = api_client.latest_bodyweight()
+    _default = 75.0
+    if _latest:
+        _default = _latest["weight_kg"] * (2.2046226 if _units == "lb" else 1.0)
+    bw = st.number_input(
+        f"Weight ({_units})",
+        min_value=0.0,
+        max_value=600.0,
+        value=round(float(_default), 1),
+        step=0.1,
+        key="bw_input",
+        label_visibility="collapsed",
+    )
+    if st.button("Log weight", key="bw_btn", use_container_width=True) and bw > 0:
+        weight_kg = bw / 2.2046226 if _units == "lb" else bw
+        if api_client.log_bodyweight(round(weight_kg, 2)):
+            st.success("Weight logged! 📈")
+            st.rerun()
+
+    st.markdown("---")
     if not st.session_state.get("_has_data_checked"):
         st.markdown("#### 🌱 New here?")
         if st.button("Load Example Data", key="seed_btn", use_container_width=True):

@@ -7,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.database import Base, get_db
 from app.db.models import (  # noqa: F401
     Achievement,
+    BodyMetric,
     ComputedMetric,
     Exercise,
     UserProfile,

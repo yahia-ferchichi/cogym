@@ -172,3 +172,18 @@ def list_achievements():
 
 def all_achievements():
     return _api_get("/achievements/all")
+
+
+# --- Body metrics ---
+
+
+def log_bodyweight(weight_kg: float, note: str | None = None):
+    return _api_post("/body", json_data={"weight_kg": weight_kg, "note": note})
+
+
+def list_bodyweight():
+    return _api_get("/body")
+
+
+def latest_bodyweight():
+    return _api_get("/body/latest")

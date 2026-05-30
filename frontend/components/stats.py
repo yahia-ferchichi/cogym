@@ -17,6 +17,9 @@ def render_stats():
 
     if not exercise_names:
         st.info("No exercises logged yet. Log some workouts to see your stats!")
+        st.markdown("---")
+        st.subheader("Bodyweight Trend")
+        _render_bodyweight_trend()
         return
 
     # e1RM Progression + Volume Over Time
@@ -80,6 +83,12 @@ def render_stats():
 
     st.markdown("---")
 
+    # Bodyweight trend
+    st.subheader("Bodyweight Trend")
+    _render_bodyweight_trend()
+
+    st.markdown("---")
+
     # Personal Records Board
     st.subheader("Personal Records")
     _render_pr_board(exercise_names)
@@ -95,6 +104,64 @@ def render_stats():
     # Achievements gallery
     st.subheader("Achievements")
     _render_achievements()
+
+
+def _render_bodyweight_trend():
+    """Plot the bodyweight trend with a 7-entry moving average."""
+    data = api_client.list_bodyweight() or []
+    profile = api_client.get_profile() or {}
+    units = profile.get("units", "kg")
+
+    if len(data) < 1:
+        st.info("Log your bodyweight in the sidebar to track your trend over time. "
+                "Daily weight bounces around — the moving average shows the real direction.")
+        return
+
+    df = pd.DataFrame(data)
+    df["date"] = pd.to_datetime(df["date"])
+    factor = 2.2046226 if units == "lb" else 1.0
+    df["weight"] = df["weight_kg"] * factor
+    df = df.sort_values("date")
+    df["avg"] = df["weight"].rolling(window=7, min_periods=1).mean()
+
+    latest = df["weight"].iloc[-1]
+    delta = None
+    if len(df) > 1:
+        delta = latest - df["weight"].iloc[0]
+    c1, c2 = st.columns([1, 3])
+    with c1:
+        st.metric(
+            f"Current ({units})",
+            f"{latest:.1f}",
+            delta=f"{delta:+.1f} {units}" if delta is not None else None,
+            delta_color="off",
+        )
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df["date"], y=df["weight"], mode="markers", name="Logged",
+            marker=dict(color="#00D4FF", size=6, opacity=0.6),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["date"], y=df["avg"], mode="lines", name="7-day avg",
+            line=dict(color="#00FF87", width=3),
+        )
+    )
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#FAFAFA", family="Inter"),
+        xaxis_title="Date",
+        yaxis_title=f"Weight ({units})",
+        height=320,
+        margin=dict(t=20),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    st.plotly_chart(fig, use_container_width=True)
 
 
 def _render_achievements():

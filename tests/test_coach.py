@@ -184,6 +184,24 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_bodyweight_log_and_list(self, client):
+        assert client.post("/api/body", json={"weight_kg": 80.5}).status_code == 200
+        data = client.get("/api/body").json()
+        assert len(data) == 1
+        assert data[0]["weight_kg"] == 80.5
+
+    def test_bodyweight_upsert_same_day(self, client):
+        client.post("/api/body", json={"weight_kg": 80.0})
+        client.post("/api/body", json={"weight_kg": 79.5})
+        data = client.get("/api/body").json()
+        assert len(data) == 1  # upserted, not appended
+        assert data[0]["weight_kg"] == 79.5
+
+    def test_bodyweight_latest(self, client):
+        assert client.get("/api/body/latest").json() is None
+        client.post("/api/body", json={"weight_kg": 77.0})
+        assert client.get("/api/body/latest").json()["weight_kg"] == 77.0
+
     def test_accept_plan_creates_workout(self, client):
         client.post("/api/profile/onboard", json={"equipment": ["barbell", "dumbbell"]})
         resp = client.post("/api/coach/accept-plan")
