@@ -182,6 +182,22 @@ def main():
         page.evaluate("window.scrollTo({top:0,behavior:'smooth'})")
         beat(800)
 
+        # --- Explore: browse exercises by muscle + equipment ---
+        tap('.nav-btn[data-view="explore"]', settle=1500)
+        beat(700)
+        for m in ("back", "shoulders", "quads"):
+            try:
+                tap(f'#ex-muscles .chip[data-m="{m}"]', settle=900)
+            except Exception as e:  # noqa: BLE001
+                print("muscle tap skipped:", e)
+        # open one exercise's demo (GIF + how-to) then close
+        try:
+            tap(".ex-row", settle=2000)
+            tap(".modal-close", settle=800)
+        except Exception as e:  # noqa: BLE001
+            print("explore guide skipped:", e)
+        beat(600)
+
         # --- Log tab + natural-language workout ---
         tap('.nav-btn[data-view="log"]', settle=1400)
         type_into("#log-text", "Bench press 4x8 at 70kg RPE 8, pull ups 3x10")

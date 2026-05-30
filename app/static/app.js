@@ -1281,6 +1281,12 @@ const EQUIP_NORM = {
 function normEquip(e) { return EQUIP_NORM[e] || "bodyweight"; }
 
 const EXPLORE_MUSCLES = ["chest", "back", "shoulders", "biceps", "triceps", "quads", "hamstrings", "glutes", "core", "calves"];
+// Our labels -> substrings as they appear in the exercise DB (e.g. "quadriceps", "abdominals", "lats").
+const MUSCLE_SYN = {
+  chest: ["chest"], back: ["lats", "back"], shoulders: ["shoulders", "delts", "traps"],
+  biceps: ["biceps"], triceps: ["triceps"], quads: ["quadriceps", "quads"],
+  hamstrings: ["hamstrings"], glutes: ["glutes"], core: ["abdominals", "abs", "core"], calves: ["calves"],
+};
 
 function renderExplore() {
   const guides = App.state.guides || {};
@@ -1304,9 +1310,10 @@ function renderExplore() {
     allEquip.map((e) => `<div class="chip ${App.state.exEquip.has(e) ? "sel" : ""}" data-e="${e}">${e}</div>`).join("") + `</div>`;
 
   // filter
+  const syns = MUSCLE_SYN[muscle] || [muscle];
   const matches = Object.entries(guides).filter(([_, g]) => {
-    const muscles = [...(g.primary || []), ...(g.secondary || [])];
-    const inMuscle = muscles.some((mm) => mm.toLowerCase().includes(muscle) || muscle.includes(mm.toLowerCase()));
+    const muscles = [...(g.primary || []), ...(g.secondary || [])].map((m) => m.toLowerCase());
+    const inMuscle = muscles.some((mm) => syns.some((s) => mm.includes(s)));
     return inMuscle && App.state.exEquip.has(normEquip(g.equipment));
   });
 
