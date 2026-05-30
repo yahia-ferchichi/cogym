@@ -902,13 +902,49 @@ function sparkline(values, color = "#00FF87") {
   </svg>`;
 }
 
+function calendarHTML(workouts) {
+  // volume per ISO date
+  const vol = {};
+  workouts.forEach((w) => {
+    let v = 0;
+    (w.exercises || []).forEach((e) => {
+      const d = e.set_details && e.set_details.length ? e.set_details : null;
+      v += d ? d.reduce((a, s) => a + s.reps * s.weight, 0) : (e.sets * e.reps * e.weight);
+    });
+    vol[w.date] = (vol[w.date] || 0) + v;
+  });
+  const max = Math.max(1, ...Object.values(vol));
+  const weeks = 12;
+  const today = new Date();
+  // start = Monday of the week 11 weeks ago
+  const start = new Date(today);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 7 * (weeks - 1));
+  let cells = "";
+  for (let wk = 0; wk < weeks; wk++) {
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(start);
+      day.setDate(start.getDate() + wk * 7 + d);
+      const iso = day.toISOString().slice(0, 10);
+      const v = vol[iso] || 0;
+      let lvl = 0;
+      if (v > 0) lvl = Math.min(4, 1 + Math.floor((v / max) * 3.999));
+      const future = day > today;
+      cells += `<div class="cal-cell lvl${lvl}${future ? " cal-future" : ""}" title="${iso}${v ? " · " + Math.round(v) + "kg" : ""}"></div>`;
+    }
+  }
+  return `<div class="card"><div class="cal-grid">${cells}</div>
+    <div class="cal-legend"><span class="muted">less</span>
+      <span class="cal-cell lvl0"></span><span class="cal-cell lvl1"></span><span class="cal-cell lvl2"></span><span class="cal-cell lvl3"></span><span class="cal-cell lvl4"></span>
+      <span class="muted">more</span></div></div>`;
+}
+
 async function renderProgress() {
   root().innerHTML = header() + spinner();
-  let insights, allAch, body, names, volume;
+  let insights, allAch, body, names, volume, workouts;
   try {
-    [insights, allAch, body, names, volume] = await Promise.all([
+    [insights, allAch, body, names, volume, workouts] = await Promise.all([
       api("/coach/insights"), api("/achievements/all"), api("/body"),
-      api("/exercises/names"), api("/coach/volume"),
+      api("/exercises/names"), api("/coach/volume"), api("/workouts"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">${esc(e.message)}</div>`;
@@ -927,6 +963,10 @@ async function renderProgress() {
     const pct = Math.min(100, Math.round(m.current / m.target * 100));
     html += `<div class="card"><div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">${esc(m.label)}</span><span style="color:var(--green)">${m.current}/${m.target}</span></div><div class="track" style="margin-top:8px"><div class="fill" style="width:${pct}%"></div></div></div>`;
   }
+
+  // Training calendar — 12-week consistency heatmap (visual proof of the habit)
+  html += `<div class="section-title">Training Calendar <span class="muted" style="font-size:.7rem;font-weight:400">— last 12 weeks</span></div>`;
+  html += calendarHTML(workouts || []);
 
   // Weekly volume per muscle vs the 10-20 set landmark (real coaching = competence)
   html += `<div class="section-title">Weekly Volume by Muscle</div>`;
