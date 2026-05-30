@@ -1,0 +1,67 @@
+"""Headless QA smoke test — drive every screen and fail on console/page errors.
+
+Run against a running backend:
+    COGYM_DEMO_URL=http://localhost:8024 uv run python scripts/qa_smoke.py
+Exits non-zero if any JS console error or uncaught page error is seen.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+URL = os.environ.get("COGYM_DEMO_URL", "http://localhost:8000")
+
+
+def main() -> int:
+    errors: list[str] = []
+
+    def safe(label, fn):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"  · skipped {label}: {str(e)[:80]}")
+
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True)
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        pg = ctx.new_page()
+        pg.on("console", lambda m: errors.append(f"console.error: {m.text}") if m.type == "error" else None)
+        pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+
+        pg.goto(URL, wait_until="networkidle")
+        pg.wait_for_timeout(1500)
+
+        for v in ["log", "explore", "progress", "coach", "today"]:
+            safe(f"nav {v}", lambda v=v: (pg.click(f'.nav-btn[data-view="{v}"]'), pg.wait_for_timeout(900)))
+
+        safe("explore", lambda: pg.click('.nav-btn[data-view="explore"]'))
+        pg.wait_for_timeout(600)
+        for m in ["chest", "back", "quads", "biceps", "core", "shoulders", "glutes", "hamstrings"]:
+            safe(f"muscle {m}", lambda m=m: (pg.click(f'#ex-muscles .chip[data-m="{m}"]'), pg.wait_for_timeout(250)))
+        safe("open guide", lambda: (pg.click(".ex-row >> nth=0"), pg.wait_for_timeout(900), pg.click(".modal-close")))
+
+        safe("progress", lambda: (pg.click('.nav-btn[data-view="progress"]'), pg.wait_for_timeout(1400)))
+        safe("today", lambda: (pg.click('.nav-btn[data-view="today"]'), pg.wait_for_timeout(900)))
+
+        # session editor power features
+        safe("open editor", lambda: (pg.click("#start-workout"), pg.wait_for_timeout(1200)))
+        safe("add set", lambda: (pg.click('.set-add[data-i="0"]'), pg.wait_for_timeout(300)))
+        safe("plate", lambda: (pg.click('.s-wt[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
+        safe("warmup", lambda: (pg.click('.set-warm[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
+        safe("rest", lambda: (pg.click('.rest-btns [data-sec="60"]'), pg.wait_for_timeout(500)))
+        safe("check set", lambda: (pg.click('.set-done[data-i="0"][data-j="0"]'), pg.wait_for_timeout(600)))
+        safe("log", lambda: (pg.click("#sess-log"), pg.wait_for_timeout(2500)))
+
+        b.close()
+
+    print(f"\n=== QA: {len(errors)} console/page error(s) ===")
+    for e in errors[:40]:
+        print("  -", e[:170])
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
