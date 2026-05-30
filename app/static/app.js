@@ -136,7 +136,19 @@ function beep() {
   } catch (e) { /* audio not available */ }
 }
 
+function notifyRestDone() {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("Rest over 💪", { body: "Hit your next set.", icon: "/static/icons/icon-192.png", tag: "cogym-rest" });
+    }
+  } catch (e) { /* notifications optional */ }
+}
+
 function startRest(sec) {
+  // Ask once so the alert can fire even with the screen off / app backgrounded.
+  try {
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  } catch (e) { /* ignore */ }
   clearInterval(App.state.restInterval);
   let rem = sec;
   App.state.restRemaining = rem;
@@ -150,6 +162,7 @@ function startRest(sec) {
       if (disp) { disp.textContent = "GO 💪"; disp.classList.add("rest-done"); }
       beep();
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      notifyRestDone();
       toast("Rest over — hit your next set! 💪");
       return;
     }
@@ -189,6 +202,51 @@ function openPlateCalc(total) {
   const close = () => el.remove();
   el.querySelector(".modal-close").onclick = close;
   el.onclick = (ev) => { if (ev.target === el) close(); };
+}
+
+// --- Warm-up ramp (advisory; doesn't pollute working-set metrics) ---
+function roundTo(x, step) { return Math.round(x / step) * step; }
+
+function openWarmup(workingDisplay) {
+  const u = units();
+  const step = u === "lb" ? 5 : 2.5;
+  const bar = u === "lb" ? 45 : 20;
+  let body;
+  if (!workingDisplay || workingDisplay <= bar) {
+    body = `<p class="muted">Enter your working weight first and I'll build a warm-up ramp.</p>`;
+  } else {
+    const ramp = [
+      [bar, 5, "empty bar"],
+      [Math.max(bar, roundTo(workingDisplay * 0.5, step)), 5, "50%"],
+      [Math.max(bar, roundTo(workingDisplay * 0.7, step)), 3, "70%"],
+      [Math.max(bar, roundTo(workingDisplay * 0.85, step)), 2, "85%"],
+    ];
+    const rows = ramp.map((r) => `<div class="warm-row"><span>${r[0]} ${u} × ${r[1]}</span><span class="muted">${r[2]}</span></div>`).join("");
+    body = `${rows}<div class="warm-row work"><span>${workingDisplay} ${u} × work</span><span class="muted">working sets</span></div>
+            <div class="muted" style="font-size:.74rem;margin-top:8px">Rest 60–90s between warm-ups, longer before your first working set.</div>`;
+  }
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">🔥 Warm-up ramp</h3>
+      ${body}<div style="height:8px"></div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+}
+
+// Best estimated 1RM across the current working sets (live competence feedback).
+function e1rmHint(ex) {
+  const f = units() === "lb" ? KG_TO_LB : 1;
+  let best = 0;
+  for (const s of ex.sets) {
+    const w = (parseFloat(s.weight) || 0) / f, r = parseInt(s.reps) || 0;
+    if (w > 0 && r > 0) best = Math.max(best, w * (1 + r / 30));
+  }
+  if (best <= 0) return "";
+  return `<div class="e1rm-hint">Est. 1RM this session: <b>${fmtWeight(Math.round(best * 10) / 10)}</b></div>`;
 }
 
 // Wire any element carrying data-guide to open its demo.
@@ -707,9 +765,11 @@ function renderSessRows() {
       ${lastHint(x.name)}
       <div class="set-head"><span>SET</span><span>REPS</span><span>${u.toUpperCase()}</span><span>RPE</span><span></span></div>
       ${setRows}
+      ${e1rmHint(x)}
       <div class="set-actions">
         <button class="set-add" data-i="${i}">＋ set</button>
         <button class="set-rm" data-i="${i}">－ set</button>
+        <button class="set-warm" data-i="${i}">🔥 warm-up</button>
       </div>
     </div>`;
   }).join("");
@@ -746,6 +806,13 @@ function renderSessRows() {
       const ex = App.state.session[+btn.dataset.i];
       if (ex.sets.length > 1) ex.sets.pop();
       renderSessRows();
+    };
+  });
+  box.querySelectorAll(".set-warm").forEach((btn) => {
+    btn.onclick = () => {
+      const ex = App.state.session[+btn.dataset.i];
+      const top = Math.max(0, ...ex.sets.map((s) => parseFloat(s.weight) || 0));
+      openWarmup(top);
     };
   });
   box.querySelectorAll(".set-done").forEach((btn) => {
