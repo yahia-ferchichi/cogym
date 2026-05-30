@@ -338,6 +338,15 @@ class TestCoach:
         )
         assert len(resp.json()["exercises"][0]["set_details"]) == 1
 
+    def test_exercise_bests_endpoint(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "deadlift", "sets": [{"reps": 5, "weight": 140}]},
+        ]})
+        bests = client.get("/api/exercises/bests").json()
+        assert "deadlift" in bests
+        assert bests["deadlift"] > 140  # e1RM > top weight
+
     def test_last_performance_endpoint(self, client):
         client.post("/api/profile/onboard", json={})
         client.post(

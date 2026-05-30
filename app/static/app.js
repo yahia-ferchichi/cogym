@@ -1321,6 +1321,11 @@ function renderExplore() {
   const muscle = App.state.exMuscle;
   const view = App.state.bmView;
   const allEquip = ["barbell", "dumbbell", "machine", "bodyweight", "kettlebell", "bands"];
+  if (App.state.exBests === undefined) {
+    App.state.exBests = null;  // in-flight
+    api("/exercises/bests").then((b) => { App.state.exBests = b || {}; if (App.state.view === "explore") renderExplore(); })
+      .catch(() => { App.state.exBests = {}; });
+  }
 
   let html = header();
   html += `<div class="section-title" style="margin-top:0">Explore by muscle</div>`;
@@ -1352,11 +1357,14 @@ function renderExplore() {
   if (!matches.length) {
     html += `<div class="card muted">No matches for ${muscle} with that equipment. Try adding equipment above.</div>`;
   } else {
+    const bests = App.state.exBests || {};
     matches.forEach(([name, g]) => {
+      const best = bests[name];
+      const badge = best ? `<span class="ex-pr">🏆 ${fmtWeight(best)}</span>` : "";
       html += `<div class="ex-row" data-guide="${esc(name)}">
         <img class="ex-thumb" src="${g.gif}" loading="lazy" alt="">
         <div class="ex-info">
-          <div class="ex-name">${esc(name)}</div>
+          <div class="ex-name">${esc(name)}${badge}</div>
           <div class="ex-meta">${esc(normEquip(g.equipment))} · ${(g.primary || []).join(", ")}</div>
         </div>
         <span class="ex-go">▶</span>
@@ -1389,8 +1397,15 @@ const GREETING = "Hey! I'm your CoGym coach. Ask me about training, form, nutrit
 async function renderCoach() {
   if (!App.state.chat) App.state.chat = [{ role: "assistant", content: GREETING }];
 
+  const showPrompts = App.state.chat.length <= 1;
+  const PROMPTS = ["What should I train today?", "Form tips for squats", "Am I doing enough volume?", "What should I eat to build muscle?"];
+  const promptsHtml = showPrompts
+    ? `<div class="chat-prompts">${PROMPTS.map((p) => `<button class="chat-prompt">${p}</button>`).join("")}</div>`
+    : "";
+
   root().innerHTML = header() + `<div class="chat-wrap">
     <div class="chat-msgs" id="chat-msgs"></div>
+    ${promptsHtml}
     <div class="chat-input-row">
       <textarea id="chat-input" placeholder="Ask your coach…" rows="1"></textarea>
       <button class="chat-send" id="chat-send">➤</button>
@@ -1401,9 +1416,10 @@ async function renderCoach() {
 
   const input = $("#chat-input");
   input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; };
-  const send = async () => {
-    const text = input.value.trim();
+  const send = async (preset) => {
+    const text = (preset || input.value).trim();
     if (!text) return;
+    const chips = $(".chat-prompts"); if (chips) chips.remove();
     App.state.chat.push({ role: "user", content: text });
     input.value = ""; input.style.height = "auto";
     saveChat(); renderChatMsgs();
@@ -1423,8 +1439,9 @@ async function renderCoach() {
     }
     saveChat(); renderChatMsgs();
   };
-  $("#chat-send").onclick = send;
+  $("#chat-send").onclick = () => send();
   input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+  root().querySelectorAll(".chat-prompt").forEach((b) => { b.onclick = () => send(b.textContent); });
 }
 
 function renderChatMsgs() {

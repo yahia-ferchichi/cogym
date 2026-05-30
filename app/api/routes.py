@@ -206,6 +206,19 @@ def list_exercise_names(db: DB):
     return db.execute(stmt).scalars().all()
 
 
+@router.get("/exercises/bests")
+def exercise_bests(db: DB):
+    """All-time best e1RM per exercise — powers 'your best' badges in Explore."""
+    from sqlalchemy import func
+
+    rows = db.execute(
+        select(ComputedMetric.exercise_name, func.max(ComputedMetric.estimated_1rm)).group_by(
+            ComputedMetric.exercise_name
+        )
+    ).all()
+    return {name: round(e1rm, 1) for name, e1rm in rows if e1rm}
+
+
 @router.post("/exercises/last")
 def last_performance(payload: dict, db: DB):
     """Most recent logged set per exercise name — powers 'last time' hints in the editor."""
