@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,12 +11,23 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.db.models import ComputedMetric, Exercise, Workout
 from app.schemas.workout import (
+    AchievementResponse,
+    ChatRequest,
+    ChatResponse,
+    CoachInsights,
+    ExerciseBase,
+    ExerciseResponse,
+    ExerciseUpdate,
     MetricResponse,
+    ProfileResponse,
+    ProfileUpdate,
     SuggestionResponse,
+    TodayPlan,
     WorkoutLogRequest,
     WorkoutResponse,
 )
-from app.services.llm_service import parse_workout, suggest_workout
+from app.services import achievements, coach_service, profile_service
+from app.services.llm_service import chat_with_context, parse_workout, suggest_workout
 from app.services.metrics_engine import compute_and_store_metrics
 
 logger = logging.getLogger(__name__)
@@ -56,8 +68,20 @@ def log_workout(req: WorkoutLogRequest, db: DB):
     db.flush()
     compute_and_store_metrics(db, workout.exercises, workout.date)
     db.commit()
+    _unlock_achievements(db)
     db.refresh(workout)
     return workout
+
+
+def _unlock_achievements(db: Session) -> None:
+    """Evaluate and persist any newly-earned achievements. Best-effort."""
+    try:
+        profile = profile_service.get_or_create(db)
+        achievements.check_achievements(db, profile)
+        db.commit()
+    except Exception:
+        logger.exception("Achievement check failed")
+        db.rollback()
 
 
 @router.get("/workouts", response_model=list[WorkoutResponse])
@@ -66,12 +90,94 @@ def list_workouts(db: DB):
     return db.execute(stmt).scalars().all()
 
 
+@router.get("/workouts/by-date/{date_str}", response_model=WorkoutResponse | None)
+def get_workout_by_date(date_str: str, db: DB):
+    try:
+        target_date = date.fromisoformat(date_str)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from e
+    stmt = select(Workout).where(Workout.date == target_date)
+    workout = db.execute(stmt).scalars().first()
+    if not workout:
+        return None
+    return workout
+
+
 @router.get("/workouts/{workout_id}", response_model=WorkoutResponse)
 def get_workout(workout_id: int, db: DB):
     workout = db.get(Workout, workout_id)
     if not workout:
         raise HTTPException(status_code=404, detail="Workout not found")
     return workout
+
+
+@router.post("/workouts/create-empty", response_model=WorkoutResponse)
+def create_empty_workout(date_str: str, db: DB):
+    try:
+        target_date = date.fromisoformat(date_str)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.") from e
+
+    existing = db.execute(select(Workout).where(Workout.date == target_date)).scalars().first()
+    if existing:
+        return existing
+
+    workout = Workout(date=target_date)
+    db.add(workout)
+    db.commit()
+    db.refresh(workout)
+    return workout
+
+
+@router.post("/workouts/{workout_id}/exercises", response_model=ExerciseResponse)
+def add_exercise_to_workout(workout_id: int, exercise: ExerciseBase, db: DB):
+    workout = db.get(Workout, workout_id)
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+
+    ex = Exercise(
+        workout_id=workout_id,
+        name=exercise.name,
+        sets=exercise.sets,
+        reps=exercise.reps,
+        weight=exercise.weight,
+        rpe=exercise.rpe,
+    )
+    db.add(ex)
+    db.flush()
+    compute_and_store_metrics(db, [ex], workout.date)
+    db.commit()
+    _unlock_achievements(db)
+    db.refresh(ex)
+    return ex
+
+
+@router.put("/exercises/{exercise_id}", response_model=ExerciseResponse)
+def update_exercise(exercise_id: int, update: ExerciseUpdate, db: DB):
+    exercise = db.get(Exercise, exercise_id)
+    if not exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
+    update_data = update.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(exercise, field, value)
+
+    db.flush()
+    compute_and_store_metrics(db, [exercise], exercise.workout.date)
+    db.commit()
+    db.refresh(exercise)
+    return exercise
+
+
+@router.delete("/exercises/{exercise_id}")
+def delete_exercise(exercise_id: int, db: DB):
+    exercise = db.get(Exercise, exercise_id)
+    if not exercise:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
+    db.delete(exercise)
+    db.commit()
+    return {"detail": "Exercise deleted"}
 
 
 @router.get("/metrics/{exercise_name}", response_model=list[MetricResponse])
@@ -97,3 +203,103 @@ def suggest(db: DB):
     except Exception as e:
         logger.exception("LLM suggestion failed")
         raise HTTPException(status_code=502, detail=f"LLM service error: {e}") from e
+
+
+@router.post("/chat", response_model=ChatResponse)
+def chat(req: ChatRequest, db: DB):
+    try:
+        return chat_with_context(req.message, req.history, db)
+    except Exception as e:
+        logger.exception("Chat failed")
+        raise HTTPException(status_code=502, detail=f"LLM service error: {e}") from e
+
+
+@router.post("/seed")
+def seed_data(db: DB):
+    from app.services.seed_data import generate_seed_data
+
+    count = generate_seed_data(db)
+    _unlock_achievements(db)
+    return {"detail": f"Seeded {count} workouts with example data."}
+
+
+# --- Profile ---
+
+
+@router.get("/profile", response_model=ProfileResponse)
+def get_profile(db: DB):
+    profile = profile_service.get_or_create(db)
+    return profile_service.to_dict(profile)
+
+
+@router.put("/profile", response_model=ProfileResponse)
+def update_profile(update: ProfileUpdate, db: DB):
+    profile = profile_service.get_or_create(db)
+    profile = profile_service.apply_update(db, profile, update.model_dump(exclude_unset=True))
+    return profile_service.to_dict(profile)
+
+
+@router.post("/profile/onboard", response_model=ProfileResponse)
+def onboard(update: ProfileUpdate, db: DB):
+    profile = profile_service.get_or_create(db)
+    profile = profile_service.apply_update(
+        db, profile, update.model_dump(exclude_unset=True), mark_onboarded=True
+    )
+    return profile_service.to_dict(profile)
+
+
+# --- Coach ---
+
+
+@router.get("/coach/today", response_model=TodayPlan)
+def coach_today(db: DB):
+    return coach_service.get_today_plan(db)
+
+
+@router.get("/coach/insights", response_model=CoachInsights)
+def coach_insights(db: DB):
+    return coach_service.get_insights(db)
+
+
+@router.post("/coach/accept-plan", response_model=WorkoutResponse)
+def accept_plan(db: DB):
+    """Create today's workout pre-filled with the coach's recommended exercises."""
+    plan = coach_service.get_today_plan(db)
+    today = date.today()
+    existing = db.execute(select(Workout).where(Workout.date == today)).scalars().first()
+    workout = existing or Workout(date=today, raw_input="Coach plan")
+    if not existing:
+        db.add(workout)
+    for pe in plan.exercises:
+        workout.exercises.append(
+            Exercise(
+                name=pe.name,
+                sets=pe.sets,
+                reps=pe.reps,
+                weight=pe.target_weight or 0.0,
+                rpe=None,
+            )
+        )
+    db.flush()
+    compute_and_store_metrics(db, workout.exercises, today)
+    db.commit()
+    _unlock_achievements(db)
+    db.refresh(workout)
+    return workout
+
+
+# --- Achievements ---
+
+
+@router.get("/achievements", response_model=list[AchievementResponse])
+def list_achievements(db: DB):
+    return achievements.list_achievements(db)
+
+
+@router.get("/achievements/all")
+def all_achievements(db: DB):
+    """Every achievement with an unlocked flag — for showing locked badges."""
+    unlocked = achievements.unlocked_keys(db)
+    return [
+        {**d, "unlocked": d["key"] in unlocked} for d in achievements.all_definitions()
+    ]

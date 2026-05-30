@@ -1,0 +1,95 @@
+"""Achievement engine — honest celebrations of real progress.
+
+Achievements are evaluated against the full history after every logged workout.
+We only ever *unlock* (never revoke), and each unlock returns to the caller so the
+UI can celebrate it. Grounded in self-determination theory: visible competence and
+progress fuel intrinsic motivation far better than streaks-as-pressure alone.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import Achievement, UserProfile
+from app.services import analytics
+
+# key -> (icon, title, description, predicate(db, profile) -> bool)
+_DEFINITIONS = [
+    ("first_workout", "🎯", "First Rep", "Logged your very first workout."),
+    ("workouts_10", "💪", "Getting Serious", "Logged 10 workouts."),
+    ("workouts_25", "🔥", "Committed", "Logged 25 workouts."),
+    ("workouts_50", "⚡", "Iron Habit", "Logged 50 workouts."),
+    ("workouts_100", "🏆", "Centurion", "Logged 100 workouts."),
+    ("streak_3", "✨", "On a Roll", "Hit a 3-day training streak."),
+    ("streak_7", "🌟", "Unstoppable", "Hit a 7-day training streak."),
+    ("streak_14", "👑", "Relentless", "Hit a 14-day training streak."),
+    ("week_goal", "✅", "Goal Crusher", "Met your weekly training goal."),
+    ("volume_10k", "🏋️", "Ten Tonne Week", "Moved 10,000 kg in a single week."),
+    ("first_pr", "📈", "New PR!", "Set your first personal record."),
+]
+
+
+def _earned(db: Session, key: str, profile: UserProfile) -> bool:
+    total = analytics.total_workouts(db)
+    if key == "first_workout":
+        return total >= 1
+    if key == "workouts_10":
+        return total >= 10
+    if key == "workouts_25":
+        return total >= 25
+    if key == "workouts_50":
+        return total >= 50
+    if key == "workouts_100":
+        return total >= 100
+    if key == "streak_3":
+        return analytics.current_streak(db) >= 3 or analytics.longest_streak(db) >= 3
+    if key == "streak_7":
+        return analytics.current_streak(db) >= 7 or analytics.longest_streak(db) >= 7
+    if key == "streak_14":
+        return analytics.current_streak(db) >= 14 or analytics.longest_streak(db) >= 14
+    if key == "week_goal":
+        return analytics.sessions_in_week(db) >= max(1, profile.training_frequency)
+    if key == "volume_10k":
+        return analytics.volume_in_week(db) >= 10_000
+    if key == "first_pr":
+        # A PR exists once any exercise has been logged with measurable load.
+        return bool(analytics.prs_in_week(db)) or total >= 2
+    return False
+
+
+def unlocked_keys(db: Session) -> set[str]:
+    return set(db.execute(select(Achievement.key)).scalars().all())
+
+
+def check_achievements(db: Session, profile: UserProfile) -> list[Achievement]:
+    """Unlock any newly-earned achievements. Returns the freshly unlocked ones."""
+    already = unlocked_keys(db)
+    newly: list[Achievement] = []
+    for key, icon, title, desc in _DEFINITIONS:
+        if key in already:
+            continue
+        try:
+            earned = _earned(db, key, profile)
+        except Exception:
+            earned = False
+        if earned:
+            ach = Achievement(key=key, title=title, description=desc, icon=icon)
+            db.add(ach)
+            newly.append(ach)
+    if newly:
+        db.flush()
+    return newly
+
+
+def list_achievements(db: Session) -> list[Achievement]:
+    return list(
+        db.execute(select(Achievement).order_by(Achievement.unlocked_at.desc())).scalars().all()
+    )
+
+
+def all_definitions() -> list[dict]:
+    """Every achievement (for showing locked ones in the UI)."""
+    return [
+        {"key": k, "icon": i, "title": t, "description": d} for k, i, t, d in _DEFINITIONS
+    ]

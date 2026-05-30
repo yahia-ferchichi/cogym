@@ -9,7 +9,15 @@ class ExerciseBase(BaseModel):
     name: str
     sets: int
     reps: int
-    weight: float
+    weight: float = 0.0
+    rpe: float | None = None
+
+
+class ExerciseUpdate(BaseModel):
+    name: str | None = None
+    sets: int | None = None
+    reps: int | None = None
+    weight: float | None = None
     rpe: float | None = None
 
 
@@ -66,3 +74,98 @@ class SuggestedExercise(BaseModel):
 class SuggestionResponse(BaseModel):
     exercises: list[SuggestedExercise]
     overall_reasoning: str
+
+
+# --- Chat schemas ---
+
+
+class ChatRequest(BaseModel):
+    message: str
+    history: list[dict] = []
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    action_taken: str | None = None
+
+
+# --- Profile schemas ---
+
+
+class ProfileBase(BaseModel):
+    name: str = ""
+    goal: str = "general_fitness"
+    experience_level: str = "beginner"
+    training_frequency: int = 3
+    equipment: list[str] = ["bodyweight"]
+    preferred_style: str = "full_body"
+    units: str = "kg"
+
+
+class ProfileUpdate(BaseModel):
+    name: str | None = None
+    goal: str | None = None
+    experience_level: str | None = None
+    training_frequency: int | None = None
+    equipment: list[str] | None = None
+    preferred_style: str | None = None
+    units: str | None = None
+
+
+class ProfileResponse(ProfileBase):
+    id: int
+    onboarded: bool
+    is_premium: bool
+    model_config = {"from_attributes": True}
+
+
+# --- Achievement schemas ---
+
+
+class AchievementResponse(BaseModel):
+    key: str
+    title: str
+    description: str
+    icon: str
+    unlocked_at: datetime
+    model_config = {"from_attributes": True}
+
+
+# --- Coach / Today schemas ---
+
+
+class PlannedExercise(BaseModel):
+    name: str
+    sets: int
+    reps: int
+    target_weight: float | None = None
+    note: str | None = None
+
+
+class TodayPlan(BaseModel):
+    headline: str
+    focus: str  # e.g. "Push", "Legs", "Rest"
+    subtitle: str
+    readiness: str  # "fresh" | "ready" | "fatigued" | "rest"
+    readiness_note: str
+    already_trained: bool
+    exercises: list[PlannedExercise]
+
+
+class Milestone(BaseModel):
+    label: str
+    current: int
+    target: int
+
+
+class CoachInsights(BaseModel):
+    current_streak: int
+    longest_streak: int
+    week_sessions: int
+    weekly_goal: int
+    week_volume: float
+    volume_trend_pct: float | None  # vs previous week
+    total_workouts: int
+    prs_this_week: list[str]
+    next_milestone: Milestone | None
+    weekly_review: str

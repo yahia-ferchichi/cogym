@@ -1,0 +1,137 @@
+"""A compact, opinionated exercise library powering the deterministic coach.
+
+Each exercise knows which training "buckets" it belongs to (push / pull / legs /
+upper / lower / full), what equipment it needs, and whether it's a primary compound
+movement. The coach uses this to assemble a balanced, personalized session without
+relying on an LLM — so the daily plan is always available, fast, and trustworthy.
+"""
+
+from __future__ import annotations
+
+# Equipment tags the user can select during onboarding.
+EQUIPMENT_OPTIONS = ["barbell", "dumbbell", "machine", "bodyweight", "kettlebell", "bands"]
+
+GOALS = {
+    "build_muscle": "Build muscle",
+    "lose_fat": "Lose fat",
+    "get_stronger": "Get stronger",
+    "general_fitness": "General fitness",
+}
+
+EXPERIENCE_LEVELS = {
+    "beginner": "Beginner (< 1 yr)",
+    "intermediate": "Intermediate (1–3 yrs)",
+    "advanced": "Advanced (3+ yrs)",
+}
+
+STYLES = {
+    "full_body": "Full body",
+    "upper_lower": "Upper / Lower",
+    "push_pull_legs": "Push / Pull / Legs",
+}
+
+# Cycle order for each training style.
+STYLE_CYCLES = {
+    "full_body": ["full"],
+    "upper_lower": ["upper", "lower"],
+    "push_pull_legs": ["push", "pull", "legs"],
+}
+
+
+class Ex:
+    __slots__ = ("name", "buckets", "equipment", "muscles", "compound")
+
+    def __init__(self, name, buckets, equipment, muscles, compound):
+        self.name = name
+        self.buckets = set(buckets)
+        self.equipment = equipment
+        self.muscles = muscles
+        self.compound = compound
+
+
+# name, buckets, equipment, primary muscles, is_compound
+_LIB: list[Ex] = [
+    # --- Push ---
+    Ex("bench press", ["push", "upper"], "barbell", ["chest", "triceps", "front delts"], True),
+    Ex("incline dumbbell press", ["push", "upper"], "dumbbell", ["chest", "front delts"], True),
+    Ex("overhead press", ["push", "upper"], "barbell", ["shoulders", "triceps"], True),
+    Ex("dumbbell shoulder press", ["push", "upper"], "dumbbell", ["shoulders", "triceps"], True),
+    Ex("push ups", ["push", "upper", "full"], "bodyweight", ["chest", "triceps"], True),
+    Ex("tricep dips", ["push", "upper"], "bodyweight", ["triceps", "chest"], False),
+    Ex("cable tricep pushdown", ["push", "upper"], "machine", ["triceps"], False),
+    Ex("lateral raise", ["push", "upper"], "dumbbell", ["shoulders"], False),
+    # --- Pull ---
+    Ex("deadlift", ["pull", "lower", "full"], "barbell", ["back", "glutes", "hamstrings"], True),
+    Ex("barbell row", ["pull", "upper"], "barbell", ["back", "biceps"], True),
+    Ex("pullups", ["pull", "upper"], "bodyweight", ["back", "biceps"], True),
+    Ex("lat pulldown", ["pull", "upper"], "machine", ["back", "biceps"], True),
+    Ex("seated cable row", ["pull", "upper"], "machine", ["back", "biceps"], True),
+    Ex("dumbbell row", ["pull", "upper"], "dumbbell", ["back", "biceps"], True),
+    Ex("face pull", ["pull", "upper"], "machine", ["rear delts", "back"], False),
+    Ex("barbell curl", ["pull", "upper"], "barbell", ["biceps"], False),
+    Ex("dumbbell curl", ["pull", "upper"], "dumbbell", ["biceps"], False),
+    # --- Legs ---
+    Ex("squat", ["legs", "lower", "full"], "barbell", ["quads", "glutes"], True),
+    Ex("front squat", ["legs", "lower"], "barbell", ["quads"], True),
+    Ex("romanian deadlift", ["legs", "lower"], "barbell", ["hamstrings", "glutes"], True),
+    Ex("leg press", ["legs", "lower"], "machine", ["quads", "glutes"], True),
+    Ex("goblet squat", ["legs", "lower", "full"], "dumbbell", ["quads", "glutes"], True),
+    Ex("walking lunge", ["legs", "lower", "full"], "dumbbell", ["quads", "glutes"], True),
+    Ex("bodyweight squat", ["legs", "lower", "full"], "bodyweight", ["quads", "glutes"], True),
+    Ex("leg curl", ["legs", "lower"], "machine", ["hamstrings"], False),
+    Ex("calf raise", ["legs", "lower"], "machine", ["calves"], False),
+    # --- Core / full ---
+    Ex("plank", ["full", "lower", "upper"], "bodyweight", ["core"], False),
+    Ex("hanging leg raise", ["full", "upper"], "bodyweight", ["core"], False),
+    Ex("kettlebell swing", ["full", "legs"], "kettlebell", ["glutes", "hamstrings", "back"], True),
+]
+
+
+# Rep schemes by goal: (compound_sets, compound_reps, accessory_sets, accessory_reps)
+_SCHEME = {
+    "get_stronger": (5, 5, 3, 8),
+    "build_muscle": (4, 8, 3, 12),
+    "lose_fat": (3, 15, 3, 15),
+    "general_fitness": (3, 10, 3, 12),
+}
+
+# How many exercises per session by experience level.
+_SESSION_SIZE = {"beginner": 4, "intermediate": 5, "advanced": 6}
+
+
+def available_exercises(equipment: list[str]) -> list[Ex]:
+    """Exercises the user can perform with their selected equipment.
+
+    Bodyweight is always available as a fallback so a plan can never be empty.
+    """
+    allowed = set(equipment) | {"bodyweight"}
+    return [e for e in _LIB if e.equipment in allowed]
+
+
+def scheme_for(goal: str) -> tuple[int, int, int, int]:
+    return _SCHEME.get(goal, _SCHEME["general_fitness"])
+
+
+def session_size(experience: str) -> int:
+    return _SESSION_SIZE.get(experience, 4)
+
+
+def pick_exercises(bucket: str, equipment: list[str], experience: str) -> list[Ex]:
+    """Pick a balanced session for a bucket: compounds first, then accessories."""
+    pool = [e for e in available_exercises(equipment) if bucket in e.buckets]
+    compounds = [e for e in pool if e.compound]
+    accessories = [e for e in pool if not e.compound]
+
+    size = session_size(experience)
+    n_compound = min(len(compounds), max(2, size - 2))
+    chosen = compounds[:n_compound]
+    remaining = size - len(chosen)
+    chosen += accessories[:remaining]
+    # If still short (sparse equipment), backfill with any remaining pool exercise.
+    if len(chosen) < size:
+        for e in pool:
+            if e not in chosen:
+                chosen.append(e)
+            if len(chosen) >= size:
+                break
+    return chosen

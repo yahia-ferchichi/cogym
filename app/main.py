@@ -3,7 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.db.database import Base, engine
-from app.db.models import ComputedMetric, Exercise, Workout  # noqa: F401
+from app.db.models import (  # noqa: F401
+    Achievement,
+    ComputedMetric,
+    Exercise,
+    UserProfile,
+    Workout,
+)
 
 
 def create_app() -> FastAPI:

@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -44,3 +44,35 @@ class ComputedMetric(Base):
     estimated_1rm: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_volume: Mapped[float | None] = mapped_column(Float, nullable=True)
     fatigue_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class UserProfile(Base):
+    """Single-user profile (id=1). The foundation for personalized coaching."""
+
+    __tablename__ = "user_profile"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(Text, default="")
+    goal: Mapped[str] = mapped_column(Text, default="general_fitness")
+    experience_level: Mapped[str] = mapped_column(Text, default="beginner")
+    training_frequency: Mapped[int] = mapped_column(Integer, default=3)
+    # JSON-encoded list of equipment tags.
+    equipment: Mapped[str] = mapped_column(Text, default='["bodyweight"]')
+    preferred_style: Mapped[str] = mapped_column(Text, default="full_body")
+    units: Mapped[str] = mapped_column(Text, default="kg")
+    onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_premium: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
+
+
+class Achievement(Base):
+    """An unlocked milestone. Rows exist only once earned."""
+
+    __tablename__ = "achievements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    icon: Mapped[str] = mapped_column(Text, default="🏅")
+    unlocked_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))

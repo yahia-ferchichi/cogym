@@ -1,0 +1,192 @@
+"""The coach — turns history + profile into "what should I do today?" and a
+progress narrative. Deterministic by design so it's always available and never
+hallucinates. The LLM is used only for optional flavor in chat/suggestions.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy.orm import Session
+
+from app.schemas.workout import CoachInsights, Milestone, PlannedExercise, TodayPlan
+from app.services import analytics, exercise_library, profile_service
+from app.db.models import UserProfile
+
+_BUCKET_LABELS = {
+    "push": "Push",
+    "pull": "Pull",
+    "legs": "Legs",
+    "upper": "Upper Body",
+    "lower": "Lower Body",
+    "full": "Full Body",
+}
+
+
+def _infer_last_bucket(db: Session, cycle: list[str]) -> str | None:
+    """Look at the most recent workout and guess which bucket it was."""
+    workout = analytics.last_workout(db)
+    if not workout or not workout.exercises:
+        return None
+    counts = {b: 0 for b in cycle}
+    for ex in workout.exercises:
+        groups = exercise_library.available_exercises(exercise_library.EQUIPMENT_OPTIONS)
+        for lib_ex in groups:
+            if lib_ex.name == ex.name.strip().lower():
+                for b in lib_ex.buckets:
+                    if b in counts:
+                        counts[b] += 1
+    if not any(counts.values()):
+        return None
+    return max(counts, key=counts.get)
+
+
+def _next_bucket(db: Session, style: str) -> str:
+    cycle = exercise_library.STYLE_CYCLES.get(style, ["full"])
+    if len(cycle) == 1:
+        return cycle[0]
+    last = _infer_last_bucket(db, cycle)
+    if last is None or last not in cycle:
+        return cycle[0]
+    idx = (cycle.index(last) + 1) % len(cycle)
+    return cycle[idx]
+
+
+def _progressive_target(db: Session, name: str, fatigued: bool) -> tuple[float | None, str | None]:
+    """Suggest a load for an exercise based on the user's last performance.
+
+    Honest progressive overload: nudge up when the last set felt easy, hold or
+    back off when it was hard or the user is fatigued.
+    """
+    last = analytics.last_set_for_exercise(db, name)
+    if last is None or last.weight <= 0:
+        return None, "Pick a weight you can control for all reps"
+    w = last.weight
+    rpe = last.rpe
+    if fatigued:
+        return round(w, 1), f"Hold {w:g}kg — recover, don't grind"
+    if rpe is not None and rpe <= 7:
+        bump = 5.0 if w >= 60 else 2.5
+        return round(w + bump, 1), f"Last set felt easy (RPE {rpe:g}) — add {bump:g}kg"
+    if rpe is not None and rpe >= 9:
+        return round(w, 1), f"Last set was tough (RPE {rpe:g}) — repeat {w:g}kg"
+    return round(w + 2.5, 1), f"Add 2.5kg from last time ({w:g}kg)"
+
+
+def _readiness(db: Session, today: date) -> tuple[str, str]:
+    recent = analytics.days_trained_recently(db, lookback=3, today=today)
+    if recent >= 3:
+        return "fatigued", "You've trained 3 days straight. Consider a lighter session or rest."
+    if recent == 2:
+        return "ready", "Two sessions in — you're warmed into the week. Solid day to train."
+    return "fresh", "Fresh and recovered. Great day to push a little."
+
+
+def get_today_plan(db: Session) -> TodayPlan:
+    profile = profile_service.get_or_create(db)
+    today = date.today()
+    equipment = profile_service.equipment_list(profile)
+
+    already = analytics.trained_today(db, today)
+    readiness, readiness_note = _readiness(db, today)
+    name = profile.name.strip()
+    hi = f"Welcome back, {name}!" if name else "Welcome back!"
+
+    if already:
+        return TodayPlan(
+            headline=f"{hi} Today's session is in the books.",
+            focus="Done",
+            subtitle="Nice work logging today. Recover well — protein, sleep, hydration.",
+            readiness="rest",
+            readiness_note="You've already trained today. Add more sets if you've got gas in the tank.",
+            already_trained=True,
+            exercises=[],
+        )
+
+    if readiness == "fatigued":
+        return TodayPlan(
+            headline=f"{hi} Recovery is where you grow.",
+            focus="Rest / Recovery",
+            subtitle="You've trained hard recently. A rest day (or light mobility) is the smart move.",
+            readiness=readiness,
+            readiness_note=readiness_note,
+            already_trained=False,
+            exercises=[],
+        )
+
+    bucket = _next_bucket(db, profile.preferred_style)
+    label = _BUCKET_LABELS.get(bucket, "Full Body")
+    chosen = exercise_library.pick_exercises(bucket, equipment, profile.experience_level)
+    c_sets, c_reps, a_sets, a_reps = exercise_library.scheme_for(profile.goal)
+    fatigued = readiness == "fatigued"
+
+    planned: list[PlannedExercise] = []
+    for ex in chosen:
+        sets, reps = (c_sets, c_reps) if ex.compound else (a_sets, a_reps)
+        target, note = _progressive_target(db, ex.name, fatigued)
+        planned.append(
+            PlannedExercise(
+                name=ex.name, sets=sets, reps=reps, target_weight=target, note=note
+            )
+        )
+
+    goal_label = exercise_library.GOALS.get(profile.goal, "your goals")
+    return TodayPlan(
+        headline=f"{hi} Today is {label} day.",
+        focus=label,
+        subtitle=f"Built for {goal_label.lower()} • {len(planned)} exercises • progressive overload applied.",
+        readiness=readiness,
+        readiness_note=readiness_note,
+        already_trained=False,
+        exercises=planned,
+    )
+
+
+def _build_milestone(db: Session, profile: UserProfile) -> Milestone | None:
+    total = analytics.total_workouts(db)
+    for target in (1, 10, 25, 50, 100, 200):
+        if total < target:
+            return Milestone(label="Workouts logged", current=total, target=target)
+    return None
+
+
+def _weekly_review(
+    db: Session, week_sessions: int, weekly_goal: int, trend: float | None, prs: list[str]
+) -> str:
+    bits = []
+    if week_sessions >= weekly_goal and weekly_goal > 0:
+        bits.append(f"You hit your goal of {weekly_goal} sessions this week — that's the habit working. 🔥")
+    elif week_sessions == 0:
+        bits.append("No sessions logged this week yet. One workout is all it takes to start the momentum.")
+    else:
+        remaining = max(0, weekly_goal - week_sessions)
+        bits.append(f"{week_sessions} of {weekly_goal} sessions done — {remaining} to go to hit your weekly goal.")
+    if trend is not None:
+        if trend > 5:
+            bits.append(f"Training volume is up {trend:g}% vs last week — you're progressing.")
+        elif trend < -10:
+            bits.append(f"Volume dipped {abs(trend):g}% vs last week — a deload week can be a good thing.")
+    if prs:
+        names = ", ".join(p.title() for p in prs[:3])
+        bits.append(f"New personal record(s) this week: {names}. 💪")
+    return " ".join(bits)
+
+
+def get_insights(db: Session) -> CoachInsights:
+    profile = profile_service.get_or_create(db)
+    weekly_goal = max(1, profile.training_frequency)
+    week_sessions = analytics.sessions_in_week(db)
+    trend = analytics.volume_trend_pct(db)
+    prs = analytics.prs_in_week(db)
+    return CoachInsights(
+        current_streak=analytics.current_streak(db),
+        longest_streak=analytics.longest_streak(db),
+        week_sessions=week_sessions,
+        weekly_goal=weekly_goal,
+        week_volume=round(analytics.volume_in_week(db), 1),
+        volume_trend_pct=trend,
+        total_workouts=analytics.total_workouts(db),
+        prs_this_week=prs,
+        next_milestone=_build_milestone(db, profile),
+        weekly_review=_weekly_review(db, week_sessions, weekly_goal, trend, prs),
+    )
