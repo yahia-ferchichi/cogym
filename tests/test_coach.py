@@ -277,6 +277,19 @@ class TestCoach:
         # metrics computed for the session
         assert client.get("/api/metrics/bench press").json()
 
+    def test_last_performance_endpoint(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post(
+            "/api/coach/log-session",
+            json={"exercises": [{"name": "bench press", "sets": 4, "reps": 8, "weight": 80, "rpe": 8}]},
+        )
+        resp = client.post("/api/exercises/last", json={"names": ["bench press", "squat"]})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["bench press"]["weight"] == 80
+        assert data["bench press"]["reps"] == 8
+        assert data["squat"] is None
+
     def test_log_session_empty_is_allowed(self, client):
         client.post("/api/profile/onboard", json={})
         resp = client.post("/api/coach/log-session", json={"exercises": []})

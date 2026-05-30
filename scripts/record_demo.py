@@ -127,6 +127,16 @@ def main():
         page.evaluate("window.scrollTo({top:0,behavior:'smooth'})")
         beat(900)
 
+        # --- Peek at an exercise demo (GIF + how-to) ---
+        try:
+            tap(".plan-item.tappable", settle=1200)
+            beat(2000)
+            tap(".modal-close", settle=800)
+            page.evaluate("window.scrollTo({top:0,behavior:'smooth'})")
+            beat(600)
+        except Exception as e:  # noqa: BLE001
+            print("guide demo skipped:", e)
+
         # --- Review & edit the session BEFORE validating (autonomy) ---
         tap("#start-workout", settle=1400)  # opens the editable review
         beat(900)
@@ -134,6 +144,11 @@ def main():
             type_into('.sess-row[data-i="0"] .s-f[data-k="weight"]', "72.5", settle=400)
         except Exception as e:  # noqa: BLE001
             print("weight fill skipped:", e)
+        # start a rest timer (the in-gym essential)
+        try:
+            tap('.rest-btns [data-sec="90"]', settle=1700)
+        except Exception as e:  # noqa: BLE001
+            print("rest timer skipped:", e)
         # drop an exercise we skipped today
         try:
             page.mouse.wheel(0, 300)

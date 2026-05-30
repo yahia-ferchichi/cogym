@@ -30,7 +30,7 @@ from app.schemas.workout import (
     WorkoutLogRequest,
     WorkoutResponse,
 )
-from app.services import achievements, coach_service, profile_service, share_card
+from app.services import achievements, analytics, coach_service, profile_service, share_card
 from app.services.llm_service import chat_with_context, parse_workout, suggest_workout
 from app.services.metrics_engine import compute_and_store_metrics
 
@@ -198,6 +198,16 @@ def get_metrics(exercise_name: str, db: DB):
 def list_exercise_names(db: DB):
     stmt = select(Exercise.name).distinct().order_by(Exercise.name)
     return db.execute(stmt).scalars().all()
+
+
+@router.post("/exercises/last")
+def last_performance(payload: dict, db: DB):
+    """Most recent logged set per exercise name — powers 'last time' hints in the editor."""
+    out: dict = {}
+    for name in payload.get("names", []):
+        ex = analytics.last_set_for_exercise(db, name)
+        out[name] = None if ex is None else {"weight": ex.weight, "reps": ex.reps, "rpe": ex.rpe}
+    return out
 
 
 @router.post("/suggest", response_model=SuggestionResponse)

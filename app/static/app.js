@@ -106,6 +106,44 @@ function openGuide(name) {
   el.onclick = (ev) => { if (ev.target === el) close(); };
 }
 
+// --- Rest timer (the #1 in-gym ask) ---
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const a = new Ctx();
+    const o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination);
+    o.frequency.value = 880; o.type = "sine";
+    g.gain.setValueAtTime(0.25, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.45);
+    o.start(); o.stop(a.currentTime + 0.46);
+  } catch (e) { /* audio not available */ }
+}
+
+function startRest(sec) {
+  clearInterval(App.state.restInterval);
+  let rem = sec;
+  App.state.restRemaining = rem;
+  const disp = $("#rest-time");
+  const tick = () => {
+    App.state.restRemaining = rem;
+    const m = Math.floor(rem / 60), s = rem % 60;
+    if (disp) disp.textContent = `${m}:${String(s).padStart(2, "0")}`;
+    if (rem <= 0) {
+      clearInterval(App.state.restInterval); App.state.restInterval = null;
+      if (disp) { disp.textContent = "GO 💪"; disp.classList.add("rest-done"); }
+      beep();
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      toast("Rest over — hit your next set! 💪");
+      return;
+    }
+    rem--;
+  };
+  if (disp) disp.classList.remove("rest-done");
+  tick();
+  App.state.restInterval = setInterval(tick, 1000);
+}
+
 // Wire any element carrying data-guide to open its demo.
 function bindGuides(scope) {
   (scope || document).querySelectorAll("[data-guide]").forEach((el) => {
@@ -148,6 +186,7 @@ function setupNav() {
 }
 
 function switchView(view) {
+  if (App.state.restInterval) { clearInterval(App.state.restInterval); App.state.restInterval = null; }
   App.state.view = view;
   document.querySelectorAll(".nav-btn").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view)
@@ -295,6 +334,7 @@ async function renderToday() {
   }
 
   celebrate(achievements);
+  celebratePRs(insights.prs_this_week || []);
 
   const [rc, rl] = READY[plan.readiness] || ["#888", plan.readiness.toUpperCase()];
   let html = header();
@@ -434,6 +474,22 @@ async function shareProgress(btn) {
   btn.textContent = original;
 }
 
+function celebratePRs(prs) {
+  const keys = new Set(prs.map((p) => p.toLowerCase()));
+  let seen = JSON.parse(localStorage.getItem("cogym_seen_prs") || "null");
+  if (seen === null) {
+    // First load this device — baseline, don't spam pre-existing PRs.
+    localStorage.setItem("cogym_seen_prs", JSON.stringify([...keys]));
+    return;
+  }
+  seen = new Set(seen);
+  const fresh = prs.filter((p) => !seen.has(p.toLowerCase()));
+  if (fresh.length) {
+    localStorage.setItem("cogym_seen_prs", JSON.stringify([...keys]));
+    fresh.forEach((p, i) => setTimeout(() => toast(`🎉 NEW PR — ${p.replace(/\b\w/g, (c) => c.toUpperCase())}!`), 300 + i * 1100));
+  }
+}
+
 function celebrate(achievements) {
   const keys = new Set(achievements.map((a) => a.key));
   if (!App.state.seen.size && achievements.length) {
@@ -469,6 +525,16 @@ function openSession(planExercises, focusLabel) {
   });
   App.state.sessionFocus = focusLabel || "Workout";
   renderSession();
+  loadLastPerf();
+}
+
+async function loadLastPerf() {
+  const names = [...new Set(App.state.session.map((x) => x.name).filter(Boolean))];
+  if (!names.length) return;
+  try {
+    App.state.lastPerf = await api("/exercises/last", "POST", { names });
+    renderSessRows();
+  } catch (e) { /* hints are best-effort */ }
 }
 
 function renderSession() {
@@ -480,8 +546,32 @@ function renderSession() {
   html += `<button class="btn btn-ghost btn-sm" id="sess-ai" style="margin-top:8px">🤖 Re-suggest from my history</button>`;
   html += `<button class="btn" id="sess-log" style="margin-top:16px">✅ Log what I did</button>`;
   html += `<button class="btn btn-ghost btn-sm" id="sess-cancel">Cancel</button>`;
+  html += `<div style="height:64px"></div>`;  // spacer so the rest bar never covers controls
+  // Rest timer bar (sticky above the nav)
+  html += `<div class="rest-bar">
+    <div class="rest-display" id="rest-time">⏱ Rest</div>
+    <div class="rest-btns">
+      <button data-sec="60">60s</button>
+      <button data-sec="90">90s</button>
+      <button data-sec="120">2m</button>
+      <button id="rest-plus">+15</button>
+      <button id="rest-stop">✕</button>
+    </div>
+  </div>`;
   root().innerHTML = html;
   renderSessRows();
+
+  document.querySelectorAll(".rest-btns [data-sec]").forEach((b) => {
+    b.onclick = () => startRest(parseInt(b.dataset.sec));
+  });
+  $("#rest-plus").onclick = () => {
+    // bump a running timer by 15s, or start a fresh 15s
+    startRest((App.state.restInterval ? (App.state.restRemaining || 0) : 0) + 15);
+  };
+  $("#rest-stop").onclick = () => {
+    clearInterval(App.state.restInterval); App.state.restInterval = null;
+    const d = $("#rest-time"); if (d) { d.textContent = "⏱ Rest"; d.classList.remove("rest-done"); }
+  };
 
   $("#sess-add").onclick = () => {
     App.state.session.push({ name: "", sets: 3, reps: 10, weight: 0, rpe: 0 });
@@ -501,6 +591,7 @@ function renderSession() {
           weight: x.weight ? Math.round(x.weight * f * 10) / 10 : 0, rpe: 0,
         }));
         renderSessRows();
+        loadLastPerf();
         toast("Coach rebuilt your plan from your history 🤖");
       } else {
         toast("No suggestion available yet — log a few sessions first.");
@@ -530,6 +621,14 @@ function renderSession() {
   };
 }
 
+function lastHint(name) {
+  const lp = (App.state.lastPerf || {})[name];
+  if (!lp || !lp.weight) return "";
+  const w = units() === "lb" ? `${Math.round(lp.weight * KG_TO_LB)} lb` : `${lp.weight}kg`;
+  const rpe = lp.rpe ? ` @RPE${lp.rpe}` : "";
+  return `<div class="last-hint">↩ Last time: ${w} × ${lp.reps}${rpe}</div>`;
+}
+
 function renderSessRows() {
   const u = units();
   const box = $("#sess-rows");
@@ -547,6 +646,7 @@ function renderSessRows() {
         <label>${u}<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="weight" value="${x.weight || ""}" step="2.5" min="0"></label>
         <label>RPE<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="rpe" value="${x.rpe || ""}" step="0.5" min="0" max="10" placeholder="–"></label>
       </div>
+      ${lastHint(x.name)}
     </div>`).join("");
 
   box.querySelectorAll(".s-name").forEach((inp) => {
