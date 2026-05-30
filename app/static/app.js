@@ -314,6 +314,79 @@ function setupNav() {
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.onclick = () => switchView(btn.dataset.view);
   });
+  // Settings gear lives in the re-rendered header — delegate once.
+  if (!App.state._settingsBound) {
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#settings-btn")) openSettings();
+    });
+    App.state._settingsBound = true;
+  }
+}
+
+function openSettings() {
+  const p = App.state.profile || {};
+  const sel = {
+    goal: p.goal || "general_fitness", level: p.experience_level || "beginner",
+    style: p.preferred_style || "full_body", freq: p.training_frequency || 3,
+    units: p.units || "kg", equip: new Set(p.equipment || ["bodyweight"]),
+  };
+  const grid = (id, opts, cur, cols) =>
+    `<div class="choice-grid" id="${id}"${cols ? ` style="grid-template-columns:${cols}"` : ""}>` +
+    opts.map(([k, l]) => `<div class="choice ${k === cur ? "sel" : ""}" data-k="${k}">${l}</div>`).join("") + `</div>`;
+
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">⚙ Settings</h3>
+      <label>Name</label><input id="set-name" value="${esc(p.name || "")}" maxlength="40"/>
+      <label>Main goal</label>${grid("set-goal", GOALS, sel.goal)}
+      <label>Experience</label>${grid("set-level", LEVELS, sel.level, "1fr 1fr 1fr")}
+      <label>Training split</label>${grid("set-style", STYLES, sel.style, "1fr")}
+      <label>Days per week: <span id="set-freq-val" style="color:var(--green)">${sel.freq}</span></label>
+      <input id="set-freq" type="range" min="1" max="7" value="${sel.freq}"/>
+      <label>Units</label>${grid("set-units", [["kg", "kg"], ["lb", "lb"]], sel.units)}
+      <label>Equipment</label>
+      <div class="chip-row" id="set-equip">${EQUIP.map((e) => `<div class="chip ${sel.equip.has(e) ? "sel" : ""}" data-k="${e}">${e}</div>`).join("")}</div>
+      <button class="btn" id="set-save" style="margin-top:16px">Save</button>
+      <div class="card" style="border-color:var(--gold);margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="color:var(--gold);font-weight:700">⭐ CoGym Pro</span>
+          <button class="btn btn-sm" id="set-pro" style="width:auto;margin-top:0;padding:0 14px">${p.is_premium ? "Turn off (demo)" : "Start free trial"}</button>
+        </div>
+        <div class="muted" style="font-size:.8rem;margin-top:6px">Unlimited AI coaching, adaptive programs & deeper analytics.</div>
+      </div>
+      <div style="height:8px"></div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+
+  const single = (id, key) => el.querySelectorAll(`#${id} .choice`).forEach((c) => {
+    c.onclick = () => { el.querySelectorAll(`#${id} .choice`).forEach((x) => x.classList.remove("sel")); c.classList.add("sel"); sel[key] = c.dataset.k; };
+  });
+  single("set-goal", "goal"); single("set-level", "level"); single("set-style", "style"); single("set-units", "units");
+  el.querySelectorAll("#set-equip .chip").forEach((c) => {
+    c.onclick = () => { const k = c.dataset.k; if (sel.equip.has(k)) { sel.equip.delete(k); c.classList.remove("sel"); } else { sel.equip.add(k); c.classList.add("sel"); } };
+  });
+  el.querySelector("#set-freq").oninput = (e) => { sel.freq = +e.target.value; el.querySelector("#set-freq-val").textContent = sel.freq; };
+
+  el.querySelector("#set-save").onclick = async () => {
+    const equip = [...sel.equip];
+    try {
+      App.state.profile = await api("/profile", "PUT", {
+        name: el.querySelector("#set-name").value.trim(), goal: sel.goal,
+        experience_level: sel.level, preferred_style: sel.style, training_frequency: sel.freq,
+        units: sel.units, equipment: equip.length ? equip : ["bodyweight"],
+      });
+      close(); toast("Saved — your coach will adapt."); switchView(App.state.view);
+    } catch (e) { toast(e.message); }
+  };
+  el.querySelector("#set-pro").onclick = async () => {
+    try { App.state.profile = await api("/profile/premium", "POST", { is_premium: !p.is_premium }); close(); switchView(App.state.view); if (!p.is_premium) toast("Welcome to Pro! (demo)"); }
+    catch (e) { toast(e.message); }
+  };
 }
 
 function switchView(view) {
@@ -344,7 +417,7 @@ function header() {
   const pro = p.is_premium ? `<span class="pill pill-pro">PRO</span>` : "";
   return `<div class="app-header">
     <div class="brand-lockup">${LOGO_SVG}<div class="brand">CO<span>GYM</span></div></div>
-    <div>${pro}</div>
+    <div style="display:flex;align-items:center;gap:8px">${pro}<button class="icon-btn" id="settings-btn" title="Settings">⚙</button></div>
   </div>`;
 }
 
