@@ -52,6 +52,22 @@ class TestPWAServing:
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "image/png"
 
+    def test_exercise_guide_index_served(self, client):
+        resp = client.get("/static/exercises/index.json")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) >= 20  # most library exercises have a guide
+        sample = data["bench press"]
+        assert sample["gif"].endswith(".gif")
+        assert sample["instructions"]
+        assert sample["primary"]
+
+    def test_exercise_gif_served(self, client):
+        resp = client.get("/static/exercises/squat.gif")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "image/gif"
+        assert resp.content[:6] in (b"GIF89a", b"GIF87a")
+
     def test_app_js_references_real_api_paths(self, client):
         """The client must call endpoints the backend actually exposes."""
         js = client.get("/static/app.js").text

@@ -57,10 +57,72 @@ function fmtWeight(kg) {
 
 function spinner() { return `<div class="spinner"></div>`; }
 
+// --- Exercise how-to guides (GIF + instructions + muscles) ---
+const GUIDE_ALIASES = {
+  "pull ups": "pullups", "pull-ups": "pullups", "chin ups": "pullups",
+  "pushups": "push ups", "push-ups": "push ups", "press ups": "push ups",
+  "ohp": "overhead press", "military press": "overhead press", "shoulder press": "dumbbell shoulder press",
+  "rdl": "romanian deadlift", "romanian deadlifts": "romanian deadlift",
+  "db row": "dumbbell row", "bent over row": "barbell row", "bent-over row": "barbell row",
+  "tricep pushdown": "cable tricep pushdown", "pushdown": "cable tricep pushdown",
+  "lat pulldowns": "lat pulldown", "dips": "tricep dips", "lunge": "walking lunge",
+  "lunges": "walking lunge", "calf raises": "calf raise", "bicep curl": "dumbbell curl",
+  "lateral raises": "lateral raise", "side lateral raise": "lateral raise",
+};
+
+function guideFor(name) {
+  const g = App.state.guides || {};
+  const k = (name || "").trim().toLowerCase();
+  if (g[k]) return g[k];
+  if (GUIDE_ALIASES[k] && g[GUIDE_ALIASES[k]]) return g[GUIDE_ALIASES[k]];
+  for (const key in g) { if (k && (k === key || k.includes(key) || key.includes(k))) return g[key]; }
+  return null;
+}
+function hasGuide(name) { return !!guideFor(name); }
+
+function openGuide(name) {
+  const g = guideFor(name);
+  if (!g) return toast("No demo for this one yet — coming soon.");
+  const chips = [
+    ...(g.primary || []).map((m) => `<span class="mchip mp">${esc(m)}</span>`),
+    ...(g.secondary || []).map((m) => `<span class="mchip">${esc(m)}</span>`),
+  ].join("");
+  const steps = (g.instructions || []).map((s) => `<li>${esc(s)}</li>`).join("");
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `
+    <div class="modal">
+      <button class="modal-close" aria-label="Close">✕</button>
+      <img class="guide-gif" src="${g.gif}" alt="${esc(name)} demonstration" loading="lazy"/>
+      <h3 class="guide-title">${esc(name)}</h3>
+      ${chips ? `<div class="mchips">${chips}</div>` : ""}
+      <div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:12px 0 4px">HOW TO</div>
+      <ol class="guide-steps">${steps || "<li>Focus on controlled reps and full range of motion.</li>"}</ol>
+      <div class="muted" style="font-size:.66rem;margin-top:10px">Demo: Free Exercise DB (public domain)</div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+}
+
+// Wire any element carrying data-guide to open its demo.
+function bindGuides(scope) {
+  (scope || document).querySelectorAll("[data-guide]").forEach((el) => {
+    el.onclick = (ev) => { ev.stopPropagation(); openGuide(el.dataset.guide); };
+  });
+}
+
 // ----------------------------------------------------------------------------
 // Boot
 // ----------------------------------------------------------------------------
 async function boot() {
+  // Exercise how-to guides (GIFs + instructions). Best-effort; app works without.
+  try {
+    App.state.guides = await (await fetch("/static/exercises/index.json")).json();
+  } catch (e) {
+    App.state.guides = {};
+  }
   try {
     App.state.profile = await api("/profile");
   } catch (e) {
@@ -248,10 +310,11 @@ async function renderToday() {
   </div>`;
 
   if (plan.exercises && plan.exercises.length) {
-    html += `<div class="section-title">Today's Session</div>`;
+    html += `<div class="section-title">Today's Session <span class="muted" style="font-size:.68rem;font-weight:400">— tap ▶ to see how</span></div>`;
     plan.exercises.forEach((ex) => {
-      html += `<div class="plan-item">
-        <div class="plan-name">${esc(ex.name)}</div>
+      const g = hasGuide(ex.name);
+      html += `<div class="plan-item ${g ? "tappable" : ""}" ${g ? `data-guide="${esc(ex.name)}"` : ""}>
+        <div class="plan-name">${esc(ex.name)}${g ? ' <span class="guide-ico">▶</span>' : ""}</div>
         <div class="plan-scheme">${ex.sets} × ${ex.reps}${ex.target_weight ? " · " + fmtWeight(ex.target_weight) : ""}</div>
         ${ex.note ? `<div class="plan-note">${esc(ex.note)}</div>` : ""}
       </div>`;
@@ -321,6 +384,7 @@ async function renderToday() {
   }
 
   root().innerHTML = html;
+  bindGuides();
 
   const sb = $("#start-workout");
   if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);
@@ -474,6 +538,7 @@ function renderSessRows() {
     <div class="sess-row" data-i="${i}">
       <div class="sess-top">
         <input class="s-name" data-i="${i}" value="${esc(x.name)}" placeholder="exercise name" />
+        <button class="s-guide" data-i="${i}" title="How to">▶</button>
         <button class="s-del" data-i="${i}" title="Remove">✕</button>
       </div>
       <div class="sess-fields">
@@ -492,6 +557,9 @@ function renderSessRows() {
   });
   box.querySelectorAll(".s-del").forEach((btn) => {
     btn.onclick = () => { App.state.session.splice(+btn.dataset.i, 1); renderSessRows(); };
+  });
+  box.querySelectorAll(".s-guide").forEach((btn) => {
+    btn.onclick = () => openGuide(App.state.session[+btn.dataset.i].name);
   });
 }
 
@@ -539,14 +607,17 @@ async function loadRecent() {
       byDate[w.date].push(...(w.exercises || []));
     });
     $("#recent").innerHTML = order.slice(0, 10).map((date) => {
-      const ex = byDate[date].map((e) =>
-        `<div class="plan-item" style="border-left-color:var(--blue)">
-           <div class="plan-name">${esc(e.name)}</div>
+      const ex = byDate[date].map((e) => {
+        const g = hasGuide(e.name);
+        return `<div class="plan-item ${g ? "tappable" : ""}" style="border-left-color:var(--blue)" ${g ? `data-guide="${esc(e.name)}"` : ""}>
+           <div class="plan-name">${esc(e.name)}${g ? ' <span class="guide-ico">▶</span>' : ""}</div>
            <div class="plan-scheme">${e.sets}×${e.reps} ${e.weight ? "· " + fmtWeight(e.weight) : ""}</div>
-         </div>`).join("");
+         </div>`;
+      }).join("");
       const count = byDate[date].length;
       return `<div class="card"><div style="color:var(--green);font-family:Oswald;letter-spacing:1px;margin-bottom:8px">${date} · ${count} exercise${count === 1 ? "" : "s"}</div>${ex || '<p class="muted">No exercises</p>'}</div>`;
     }).join("");
+    bindGuides($("#recent"));
   } catch (e) { $("#recent").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
 }
 
