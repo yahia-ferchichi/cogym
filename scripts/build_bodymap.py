@@ -81,7 +81,7 @@ def main():
     for view, entries in raw.items():
         items = []
         for slug, polys in entries:
-            key = SLUG_MAP.get(slug, None)
+            key = SLUG_MAP.get(slug)
             items.append({"muscle": key, "polys": polys})
             flat.append((view, key, polys))
         result[view] = items
