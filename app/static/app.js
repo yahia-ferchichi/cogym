@@ -293,6 +293,11 @@ async function boot() {
     App.state.guides = {};
   }
   try {
+    App.state.bodymap = await (await fetch("/static/bodymap.json")).json();
+  } catch (e) {
+    App.state.bodymap = null;
+  }
+  try {
     App.state.profile = await api("/profile");
   } catch (e) {
     root().innerHTML = `<div class="card"><h3>Can't reach the server</h3>
@@ -1288,45 +1293,19 @@ const MUSCLE_SYN = {
   hamstrings: ["hamstrings"], glutes: ["glutes"], core: ["abdominals", "abs", "core"], calves: ["calves"],
 };
 
-// Interactive body map: front/back views with tappable muscle regions.
-// r = rect [x,y,w,h,rx]; e = ellipse [cx,cy,rx,ry]. Inert parts have no muscle.
-const BODY = {
-  front: {
-    inert: [["c", 110, 28, 17], ["r", 103, 44, 14, 14, 4], ["r", 55, 120, 15, 44, 7], ["r", 150, 120, 15, 44, 7],
-            ["r", 83, 216, 23, 58, 8], ["r", 114, 216, 23, 58, 8], ["r", 82, 276, 26, 12, 4], ["r", 113, 276, 26, 12, 4]],
-    m: [["shoulders", "e", 78, 66, 16, 12], ["shoulders", "e", 142, 66, 16, 12],
-        ["chest", "r", 82, 58, 24, 28, 6], ["chest", "r", 114, 58, 24, 28, 6],
-        ["biceps", "r", 56, 80, 18, 38, 8], ["biceps", "r", 146, 80, 18, 38, 8],
-        ["core", "r", 92, 90, 36, 48, 6],
-        ["quads", "r", 80, 142, 28, 72, 11], ["quads", "r", 112, 142, 28, 72, 11]],
-  },
-  back: {
-    inert: [["c", 110, 28, 17], ["r", 103, 44, 14, 14, 4], ["r", 55, 120, 15, 44, 7], ["r", 150, 120, 15, 44, 7],
-            ["r", 82, 278, 26, 12, 4], ["r", 113, 278, 26, 12, 4]],
-    m: [["shoulders", "e", 78, 66, 16, 12], ["shoulders", "e", 142, 66, 16, 12],
-        ["triceps", "r", 56, 80, 18, 38, 8], ["triceps", "r", 146, 80, 18, 38, 8],
-        ["back", "r", 82, 58, 56, 54, 8],
-        ["glutes", "r", 86, 116, 48, 30, 13],
-        ["hamstrings", "r", 82, 150, 28, 66, 11], ["hamstrings", "r", 112, 150, 28, 66, 11],
-        ["calves", "r", 84, 222, 23, 54, 9], ["calves", "r", 114, 222, 23, 54, 9]],
-  },
-};
-
-function shapeSvg(s, attrs) {
-  if (s[0] === "c") return `<circle cx="${s[1]}" cy="${s[2]}" r="${s[3]}" ${attrs}/>`;
-  if (s[0] === "e") return `<ellipse cx="${s[1]}" cy="${s[2]}" rx="${s[3]}" ry="${s[4]}" ${attrs}/>`;
-  return `<rect x="${s[1]}" y="${s[2]}" width="${s[3]}" height="${s[4]}" rx="${s[5] || 0}" ${attrs}/>`;
-}
-
+// Interactive anatomical body map — real muscle polygons (see CREDITS.md).
 function bodyMap(view, selected) {
-  const v = BODY[view];
-  const inert = v.inert.map((s) => shapeSvg(s, 'class="bm-inert"')).join("");
-  const regions = v.m.map((s) => {
-    const m = s[0];
-    const sel = m === selected ? " bm-sel" : "";
-    return shapeSvg(s.slice(1), `class="bm-region${sel}" data-m="${m}"`);
+  const bm = App.state.bodymap;
+  if (!bm || !bm[view]) return `<div class="muted center">Body map unavailable.</div>`;
+  // Inert (non-targetable) shapes first, then tappable muscles on top.
+  const draw = (wantInert) => bm[view].map((item) => {
+    const m = item.muscle;
+    if (wantInert ? m : !m) return "";
+    const cls = m ? `bm-region${m === selected ? " bm-sel" : ""}` : "bm-inert";
+    const attr = m ? ` data-m="${m}"` : "";
+    return item.polys.map((p) => `<polygon class="${cls}"${attr} points="${p}"/>`).join("");
   }).join("");
-  return `<svg class="bodymap" viewBox="0 0 220 300" preserveAspectRatio="xMidYMin meet">${inert}${regions}</svg>`;
+  return `<svg class="bodymap" viewBox="${bm.viewBox}" preserveAspectRatio="xMidYMin meet">${draw(true)}${draw(false)}</svg>`;
 }
 
 function renderExplore() {

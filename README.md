@@ -245,6 +245,9 @@ cogym/
     └── test_schemas.py         # Pydantic schema validation tests
 ```
 
-## License
+## License & Credits
 
-Copyright (c) 2025 Yahia Ferchichi. All rights reserved. See [LICENSE](LICENSE).
+Application code: Copyright (c) 2025 Yahia Ferchichi. All rights reserved. See [LICENSE](LICENSE).
+
+Bundled open-licensed assets (anatomical muscle map — MIT; exercise GIFs &
+instructions — public domain; fonts — OFL) are attributed in [CREDITS.md](CREDITS.md).
