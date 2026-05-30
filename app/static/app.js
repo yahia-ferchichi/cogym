@@ -97,6 +97,7 @@ function openGuide(name) {
       <h3 class="guide-title">${esc(name)}</h3>
       ${chips ? `<div class="mchips">${chips}</div>` : ""}
       <div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:12px 0 4px">HOW TO</div>
+      <div id="guide-hist"></div>
       <ol class="guide-steps">${steps || "<li>Focus on controlled reps and full range of motion.</li>"}</ol>
       <div class="muted" style="font-size:.66rem;margin-top:10px">Demo: Free Exercise DB (public domain)</div>
     </div>`;
@@ -104,6 +105,21 @@ function openGuide(name) {
   const close = () => el.remove();
   el.querySelector(".modal-close").onclick = close;
   el.onclick = (ev) => { if (ev.target === el) close(); };
+
+  // Your-progress section (SDT competence): best e1RM + trend for this lift.
+  (async () => {
+    try {
+      const m = await api("/metrics/" + encodeURIComponent((name || "").toLowerCase()));
+      const e1 = (m || []).map((r) => r.estimated_1rm || 0).filter(Boolean);
+      const host = el.querySelector("#guide-hist");
+      if (host && e1.length) {
+        const best = Math.max(...e1);
+        host.innerHTML = `<div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:14px 0 2px">YOUR PROGRESS</div>
+          <div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Best est. 1RM</span><span style="color:var(--green)">${fmtWeight(best)}</span></div>
+          ${e1.length > 1 ? sparkline(e1) : ""}`;
+      }
+    } catch (e) { /* history is best-effort */ }
+  })();
 }
 
 // --- Rest timer (the #1 in-gym ask) ---
@@ -142,6 +158,37 @@ function startRest(sec) {
   if (disp) disp.classList.remove("rest-done");
   tick();
   App.state.restInterval = setInterval(tick, 1000);
+}
+
+// --- Plate calculator (in-gym staple) ---
+function openPlateCalc(total) {
+  const u = units();
+  const bar = u === "lb" ? 45 : 20;
+  const plates = u === "lb" ? [45, 35, 25, 10, 5, 2.5] : [25, 20, 15, 10, 5, 2.5, 1.25];
+  let body = "";
+  if (!total || total <= bar) {
+    body = `<p class="muted">Just the empty bar (${bar}${u})${total ? "" : " — or a bodyweight/machine lift"}.</p>`;
+  } else {
+    let per = (total - bar) / 2;
+    const used = [];
+    for (const p of plates) { while (per >= p - 1e-9) { used.push(p); per -= p; } }
+    const chips = used.map((p) => `<span class="plate-chip">${p}</span>`).join("") || '<span class="muted">—</span>';
+    const leftover = per > 0.05 ? `<div class="muted" style="font-size:.76rem;margin-top:8px">Closest loadable — ${(per).toFixed(2)}${u}/side short of exact.</div>` : "";
+    body = `<p class="muted" style="font-size:.85rem;margin:0 0 10px">${bar}${u} bar + per side:</p>
+            <div class="plate-row">${chips}</div>${leftover}`;
+  }
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal" style="text-align:center">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">🏋️ ${total ? total + " " + u : "Plate math"}</h3>
+      ${body}
+      <div style="height:8px"></div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
 }
 
 // Wire any element carrying data-guide to open its demo.
@@ -515,13 +562,12 @@ function openSession(planExercises, focusLabel) {
   const f = units() === "lb" ? KG_TO_LB : 1;
   App.state.session = (planExercises || []).map((ex) => {
     const kg = ex.target_weight != null ? ex.target_weight : (ex.weight != null ? ex.weight : 0);
-    return {
-      name: ex.name || "",
-      sets: ex.sets || 3,
-      reps: ex.reps || 10,
-      weight: kg ? Math.round(kg * f * 10) / 10 : 0,
-      rpe: ex.rpe || 0,
-    };
+    const w = kg ? Math.round(kg * f * 10) / 10 : 0;
+    const nSets = ex.sets || 3;
+    const reps = ex.reps || 10;
+    const sets = [];
+    for (let s = 0; s < nSets; s++) sets.push({ reps, weight: w, rpe: 0, done: false });
+    return { name: ex.name || "", sets };
   });
   App.state.sessionFocus = focusLabel || "Workout";
   renderSession();
@@ -574,7 +620,7 @@ function renderSession() {
   };
 
   $("#sess-add").onclick = () => {
-    App.state.session.push({ name: "", sets: 3, reps: 10, weight: 0, rpe: 0 });
+    App.state.session.push({ name: "", sets: [{ reps: 10, weight: 0, rpe: 0, done: false }] });
     renderSessRows();
   };
   $("#sess-cancel").onclick = () => switchView("today");
@@ -586,10 +632,13 @@ function renderSession() {
       const res = await api("/suggest", "POST");
       if (res && res.exercises && res.exercises.length) {
         const f = units() === "lb" ? KG_TO_LB : 1;
-        App.state.session = res.exercises.map((x) => ({
-          name: x.name, sets: x.sets, reps: x.reps,
-          weight: x.weight ? Math.round(x.weight * f * 10) / 10 : 0, rpe: 0,
-        }));
+        App.state.session = res.exercises.map((x) => {
+          const w = x.weight ? Math.round(x.weight * f * 10) / 10 : 0;
+          const n = Math.max(1, x.sets || 3);
+          const sets = [];
+          for (let s = 0; s < n; s++) sets.push({ reps: x.reps || 10, weight: w, rpe: 0, done: false });
+          return { name: x.name, sets };
+        });
         renderSessRows();
         loadLastPerf();
         toast("Coach rebuilt your plan from your history 🤖");
@@ -601,20 +650,25 @@ function renderSession() {
   };
 
   $("#sess-log").onclick = async (e) => {
-    const items = App.state.session.filter((x) => (x.name || "").trim());
-    if (!items.length) return toast("Add at least one exercise, or cancel.");
     const f = units() === "lb" ? KG_TO_LB : 1;
-    const exercises = items.map((x) => ({
-      name: x.name.trim().toLowerCase(),
-      sets: Math.max(1, parseInt(x.sets) || 1),
-      reps: Math.max(1, parseInt(x.reps) || 1),
-      weight: Math.max(0, (parseFloat(x.weight) || 0) / f),
-      rpe: parseFloat(x.rpe) > 0 ? parseFloat(x.rpe) : null,
-    }));
+    const exercises = App.state.session
+      .filter((x) => (x.name || "").trim())
+      .map((x) => ({
+        name: x.name.trim().toLowerCase(),
+        sets: x.sets
+          .filter((s) => parseInt(s.reps) > 0)
+          .map((s) => ({
+            reps: Math.max(1, parseInt(s.reps) || 1),
+            weight: Math.max(0, (parseFloat(s.weight) || 0) / f),
+            rpe: parseFloat(s.rpe) > 0 ? parseFloat(s.rpe) : null,
+          })),
+      }))
+      .filter((x) => x.sets.length);
+    if (!exercises.length) return toast("Add at least one set, or cancel.");
     const btn = e.currentTarget;
     btn.disabled = true; btn.textContent = "Logging…";
     try {
-      await api("/coach/log-session", "POST", { exercises });
+      await api("/coach/log-detailed", "POST", { exercises });
       toast("Session logged! That's another vote cast 💪");
       switchView("today");
     } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "✅ Log what I did"; }
@@ -633,33 +687,75 @@ function renderSessRows() {
   const u = units();
   const box = $("#sess-rows");
   if (!box) return;
-  box.innerHTML = App.state.session.map((x, i) => `
+  box.innerHTML = App.state.session.map((x, i) => {
+    const setRows = x.sets.map((s, j) => `
+      <div class="set-row ${s.done ? "set-done-row" : ""}" data-i="${i}" data-j="${j}">
+        <span class="set-num">${j + 1}</span>
+        <input type="number" inputmode="numeric" class="set-f" data-i="${i}" data-j="${j}" data-k="reps" value="${s.reps || ""}" min="1" placeholder="reps">
+        <input type="number" inputmode="decimal" class="set-f wt" data-i="${i}" data-j="${j}" data-k="weight" value="${s.weight || ""}" step="2.5" min="0" placeholder="${u}">
+        <input type="number" inputmode="decimal" class="set-f" data-i="${i}" data-j="${j}" data-k="rpe" value="${s.rpe || ""}" step="0.5" min="0" max="10" placeholder="rpe">
+        <button class="set-done ${s.done ? "on" : ""}" data-i="${i}" data-j="${j}" title="Done">✓</button>
+      </div>`).join("");
+    return `
     <div class="sess-row" data-i="${i}">
       <div class="sess-top">
         <input class="s-name" data-i="${i}" value="${esc(x.name)}" placeholder="exercise name" />
         <button class="s-guide" data-i="${i}" title="How to">▶</button>
+        <button class="s-wt" data-i="${i}" title="Plate math">🏋️</button>
         <button class="s-del" data-i="${i}" title="Remove">✕</button>
       </div>
-      <div class="sess-fields">
-        <label>Sets<input type="number" inputmode="numeric" class="s-f" data-i="${i}" data-k="sets" value="${x.sets}" min="1"></label>
-        <label>Reps<input type="number" inputmode="numeric" class="s-f" data-i="${i}" data-k="reps" value="${x.reps}" min="1"></label>
-        <label>${u}<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="weight" value="${x.weight || ""}" step="2.5" min="0"></label>
-        <label>RPE<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="rpe" value="${x.rpe || ""}" step="0.5" min="0" max="10" placeholder="–"></label>
-      </div>
       ${lastHint(x.name)}
-    </div>`).join("");
+      <div class="set-head"><span>SET</span><span>REPS</span><span>${u.toUpperCase()}</span><span>RPE</span><span></span></div>
+      ${setRows}
+      <div class="set-actions">
+        <button class="set-add" data-i="${i}">＋ set</button>
+        <button class="set-rm" data-i="${i}">－ set</button>
+      </div>
+    </div>`;
+  }).join("");
 
   box.querySelectorAll(".s-name").forEach((inp) => {
     inp.oninput = () => { App.state.session[+inp.dataset.i].name = inp.value; };
   });
-  box.querySelectorAll(".s-f").forEach((inp) => {
-    inp.oninput = () => { App.state.session[+inp.dataset.i][inp.dataset.k] = inp.value; };
+  box.querySelectorAll(".set-f").forEach((inp) => {
+    inp.oninput = () => { App.state.session[+inp.dataset.i].sets[+inp.dataset.j][inp.dataset.k] = inp.value; };
   });
   box.querySelectorAll(".s-del").forEach((btn) => {
     btn.onclick = () => { App.state.session.splice(+btn.dataset.i, 1); renderSessRows(); };
   });
   box.querySelectorAll(".s-guide").forEach((btn) => {
     btn.onclick = () => openGuide(App.state.session[+btn.dataset.i].name);
+  });
+  box.querySelectorAll(".s-wt").forEach((btn) => {
+    btn.onclick = () => {
+      const ex = App.state.session[+btn.dataset.i];
+      const last = ex.sets[ex.sets.length - 1];
+      openPlateCalc(parseFloat(last && last.weight) || 0);
+    };
+  });
+  box.querySelectorAll(".set-add").forEach((btn) => {
+    btn.onclick = () => {
+      const ex = App.state.session[+btn.dataset.i];
+      const last = ex.sets[ex.sets.length - 1] || { reps: 10, weight: 0, rpe: 0 };
+      ex.sets.push({ reps: last.reps, weight: last.weight, rpe: 0, done: false });
+      renderSessRows();
+    };
+  });
+  box.querySelectorAll(".set-rm").forEach((btn) => {
+    btn.onclick = () => {
+      const ex = App.state.session[+btn.dataset.i];
+      if (ex.sets.length > 1) ex.sets.pop();
+      renderSessRows();
+    };
+  });
+  box.querySelectorAll(".set-done").forEach((btn) => {
+    btn.onclick = () => {
+      const s = App.state.session[+btn.dataset.i].sets[+btn.dataset.j];
+      s.done = !s.done;
+      btn.classList.toggle("on", s.done);
+      btn.closest(".set-row").classList.toggle("set-done-row", s.done);
+      if (s.done) startRest(90);  // auto rest timer on completing a set
+    };
   });
 }
 

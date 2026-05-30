@@ -21,9 +21,37 @@ class ExerciseUpdate(BaseModel):
     rpe: float | None = None
 
 
+class SetResponse(BaseModel):
+    set_number: int
+    reps: int
+    weight: float
+    rpe: float | None = None
+    model_config = {"from_attributes": True}
+
+
 class ExerciseResponse(ExerciseBase):
     id: int
+    set_details: list[SetResponse] = []
     model_config = {"from_attributes": True}
+
+
+# --- Per-set ("detailed") logging ---
+
+
+class LoggedSet(BaseModel):
+    reps: int
+    weight: float = 0.0
+    rpe: float | None = None
+
+
+class LoggedExercise(BaseModel):
+    name: str
+    sets: list[LoggedSet]
+
+
+class LogDetailedRequest(BaseModel):
+    exercises: list[LoggedExercise]
+    entry_date: date | None = None
 
 
 # --- Workout schemas ---

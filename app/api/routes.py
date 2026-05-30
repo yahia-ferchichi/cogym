@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.db.models import BodyMetric, ComputedMetric, Exercise, Workout
+from app.db.models import BodyMetric, ComputedMetric, Exercise, ExerciseSet, Workout
 from app.schemas.workout import (
     AchievementResponse,
     BodyMetricCreate,
@@ -20,6 +20,7 @@ from app.schemas.workout import (
     ExerciseBase,
     ExerciseResponse,
     ExerciseUpdate,
+    LogDetailedRequest,
     LogSessionRequest,
     MetricResponse,
     ProfileResponse,
@@ -310,6 +311,38 @@ def log_session(req: LogSessionRequest, db: DB):
                 rpe=ex.rpe,
             )
         )
+    db.flush()
+    if workout.exercises:
+        compute_and_store_metrics(db, workout.exercises, target)
+    db.commit()
+    _unlock_achievements(db)
+    db.refresh(workout)
+    return workout
+
+
+@router.post("/coach/log-detailed", response_model=WorkoutResponse)
+def log_detailed(req: LogDetailedRequest, db: DB):
+    """Log a session with per-set detail (set 1: 80×8, set 2: 80×7…) — the serious-lifter path."""
+    target = req.entry_date or date.today()
+    workout = Workout(date=target, raw_input="Logged session (per-set)")
+    db.add(workout)
+    for le in req.exercises:
+        sets = [s for s in le.sets if s.reps and s.reps > 0]
+        if not sets:
+            continue
+        top = max(sets, key=lambda s: s.weight)  # representative set for the summary row
+        ex = Exercise(
+            name=le.name.strip().lower(),
+            sets=len(sets),
+            reps=top.reps,
+            weight=top.weight,
+            rpe=top.rpe,
+        )
+        for i, s in enumerate(sets, start=1):
+            ex.set_details.append(
+                ExerciseSet(set_number=i, reps=s.reps, weight=s.weight, rpe=s.rpe)
+            )
+        workout.exercises.append(ex)
     db.flush()
     if workout.exercises:
         compute_and_store_metrics(db, workout.exercises, target)

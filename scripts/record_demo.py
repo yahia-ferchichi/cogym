@@ -137,26 +137,32 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("guide demo skipped:", e)
 
-        # --- Review & edit the session BEFORE validating (autonomy) ---
-        tap("#start-workout", settle=1400)  # opens the editable review
+        # --- Review & edit the session BEFORE validating (per-set, autonomy) ---
+        tap("#start-workout", settle=1400)  # opens the editable per-set review
         beat(900)
         try:
-            type_into('.sess-row[data-i="0"] .s-f[data-k="weight"]', "72.5", settle=400)
+            type_into('.sess-row[data-i="0"] .set-f[data-k="weight"]', "72.5", settle=400)
         except Exception as e:  # noqa: BLE001
             print("weight fill skipped:", e)
-        # start a rest timer (the in-gym essential)
+        # plate-math peek
         try:
-            tap('.rest-btns [data-sec="90"]', settle=1700)
+            tap('.s-wt[data-i="0"]', settle=1500)
+            tap(".modal-close", settle=700)
         except Exception as e:  # noqa: BLE001
-            print("rest timer skipped:", e)
+            print("plate peek skipped:", e)
+        # check off the first set -> auto rest timer kicks in
+        try:
+            tap('.set-done[data-i="0"][data-j="0"]', settle=1800)
+        except Exception as e:  # noqa: BLE001
+            print("set check skipped:", e)
         # drop an exercise we skipped today
         try:
-            page.mouse.wheel(0, 300)
+            page.mouse.wheel(0, 320)
             beat(500)
             tap(".sess-row:last-of-type .s-del", settle=900)
         except Exception as e:  # noqa: BLE001
             print("skip-delete skipped:", e)
-        beat(700)
+        beat(600)
         tap("#sess-log", settle=2800)  # validate what I actually did
         beat(2000)
 

@@ -33,6 +33,26 @@ class Exercise(Base):
     rpe: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     workout: Mapped["Workout"] = relationship(back_populates="exercises")
+    set_details: Mapped[list["ExerciseSet"]] = relationship(
+        back_populates="exercise", cascade="all, delete-orphan", order_by="ExerciseSet.set_number"
+    )
+
+
+class ExerciseSet(Base):
+    """An individual logged set (per-set logging — set 1: 80×8, set 2: 80×7…)."""
+
+    __tablename__ = "exercise_sets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    exercise_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("exercises.id", ondelete="CASCADE"), nullable=False
+    )
+    set_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    weight: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    rpe: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    exercise: Mapped["Exercise"] = relationship(back_populates="set_details")
 
 
 class ComputedMetric(Base):

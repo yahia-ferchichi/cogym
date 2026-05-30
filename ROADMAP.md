@@ -51,12 +51,13 @@ The product flipped from a **workout logger** to an **AI coach**:
 
 ## P1 — High impact
 
-### 0. Per-set logging (the next big rock — from dogfooding)
-- **Impact 5 / Effort 4 / Risk 3.** Serious lifters expect set-by-set entry (set 1: 80×8, set 2:
-  80×7…). Today's editor captures one sets/reps/weight per exercise. This is the top remaining gap
-  vs Strong/Hevy. Needs a `Set` model (or JSON sets per exercise) + editor UI. See `DOGFOODING.md` #4.
-  _(Shipped this session from the same diary: rest timer, "last time" hints, instant PR celebration,
-  exercise demo GIFs.)_
+### 0. ✅ Per-set logging — SHIPPED
+- Set-by-set entry (set 1: 80×8, set 2: 80×7…) with check-off → auto rest timer, plate calculator,
+  exact per-set volume/e1RM, and exercise history inside the demo modal. `ExerciseSet` model +
+  `/api/coach/log-detailed`. This closes the core gap vs Strong/Hevy while keeping CoGym's coaching,
+  GIFs and last-time hints on top. _(Also shipped from dogfooding: rest timer, last-time hints,
+  instant PR celebration, exercise demo GIFs.)_
+- **Next within this:** supersets, drop sets, and saved warmup-set templates (StrengthLog-style).
 
 
 ### 4. Adaptive multi-week programs (Pro flagship)

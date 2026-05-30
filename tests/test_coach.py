@@ -277,6 +277,33 @@ class TestCoach:
         # metrics computed for the session
         assert client.get("/api/metrics/bench press").json()
 
+    def test_log_detailed_per_set(self, client):
+        client.post("/api/profile/onboard", json={})
+        resp = client.post(
+            "/api/coach/log-detailed",
+            json={"exercises": [{"name": "Bench Press", "sets": [
+                {"reps": 8, "weight": 80, "rpe": 8},
+                {"reps": 7, "weight": 80, "rpe": 9},
+                {"reps": 5, "weight": 85, "rpe": 9.5},
+            ]}]},
+        )
+        assert resp.status_code == 200
+        ex = resp.json()["exercises"][0]
+        assert ex["sets"] == 3
+        assert len(ex["set_details"]) == 3
+        assert ex["set_details"][0]["reps"] == 8
+        # exact volume = 8*80 + 7*80 + 5*85 = 1625
+        metric = client.get("/api/metrics/bench press").json()[0]
+        assert metric["total_volume"] == 1625.0
+
+    def test_log_detailed_skips_empty_sets(self, client):
+        client.post("/api/profile/onboard", json={})
+        resp = client.post(
+            "/api/coach/log-detailed",
+            json={"exercises": [{"name": "squat", "sets": [{"reps": 5, "weight": 100}, {"reps": 0, "weight": 0}]}]},
+        )
+        assert len(resp.json()["exercises"][0]["set_details"]) == 1
+
     def test_last_performance_endpoint(self, client):
         client.post("/api/profile/onboard", json={})
         client.post(
