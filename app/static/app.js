@@ -1,0 +1,564 @@
+"use strict";
+
+// ----------------------------------------------------------------------------
+// CoGym PWA — a mobile-first client for the CoGym coach API (same-origin /api).
+// Vanilla JS, no build step, so it can be served directly by FastAPI.
+// ----------------------------------------------------------------------------
+
+const KG_TO_LB = 2.2046226;
+
+const App = {
+  state: {
+    profile: null,
+    view: "today",
+    chat: JSON.parse(localStorage.getItem("cogym_chat") || "null"),
+    seen: new Set(JSON.parse(localStorage.getItem("cogym_seen_ach") || "[]")),
+  },
+};
+
+const $ = (sel) => document.querySelector(sel);
+const root = () => $("#app");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+async function api(path, method = "GET", body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const resp = await fetch("/api" + path, opts);
+  if (!resp.ok) {
+    let detail = resp.statusText;
+    try { detail = (await resp.json()).detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  if (resp.status === 204) return null;
+  return resp.json();
+}
+
+function toast(msg) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+function units() { return (App.state.profile && App.state.profile.units) || "kg"; }
+function fmtWeight(kg) {
+  if (!kg) return "—";
+  return units() === "lb" ? `${Math.round(kg * KG_TO_LB)} lb` : `${(+kg).toLocaleString()} kg`;
+}
+
+function spinner() { return `<div class="spinner"></div>`; }
+
+// ----------------------------------------------------------------------------
+// Boot
+// ----------------------------------------------------------------------------
+async function boot() {
+  try {
+    App.state.profile = await api("/profile");
+  } catch (e) {
+    root().innerHTML = `<div class="card"><h3>Can't reach the server</h3>
+      <p class="muted">${esc(e.message)}</p>
+      <p class="muted">Make sure the CoGym backend is running.</p></div>`;
+    return;
+  }
+  if (!App.state.profile.onboarded) {
+    $("#bottom-nav").classList.add("hidden");
+    renderOnboarding();
+  } else {
+    $("#bottom-nav").classList.remove("hidden");
+    setupNav();
+    switchView("today");
+  }
+}
+
+function setupNav() {
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.onclick = () => switchView(btn.dataset.view);
+  });
+}
+
+function switchView(view) {
+  App.state.view = view;
+  document.querySelectorAll(".nav-btn").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === view)
+  );
+  window.scrollTo(0, 0);
+  if (view === "today") renderToday();
+  else if (view === "log") renderLog();
+  else if (view === "progress") renderProgress();
+  else if (view === "coach") renderCoach();
+}
+
+function header() {
+  const p = App.state.profile;
+  const pro = p.is_premium ? `<span class="pill pill-pro">PRO</span>` : "";
+  return `<div class="app-header">
+    <div class="brand">CO<span>GYM</span></div>
+    <div>${pro}</div>
+  </div>`;
+}
+
+// ----------------------------------------------------------------------------
+// Onboarding
+// ----------------------------------------------------------------------------
+const GOALS = [
+  ["build_muscle", "💪 Build muscle"],
+  ["lose_fat", "🔥 Lose fat"],
+  ["get_stronger", "🏋️ Get stronger"],
+  ["general_fitness", "⚡ General fitness"],
+];
+const LEVELS = [["beginner", "Beginner"], ["intermediate", "Intermediate"], ["advanced", "Advanced"]];
+const STYLES = [["full_body", "Full body"], ["upper_lower", "Upper / Lower"], ["push_pull_legs", "Push / Pull / Legs"]];
+const EQUIP = ["barbell", "dumbbell", "machine", "bodyweight", "kettlebell", "bands"];
+
+function renderOnboarding() {
+  const sel = { goal: "build_muscle", level: "beginner", style: "full_body", freq: 3, units: "kg",
+                equip: new Set(["barbell", "dumbbell", "bodyweight"]) };
+
+  root().innerHTML = `
+    <div class="ob-hero">
+      <h1>Welcome to CoGym</h1>
+      <div class="tag">YOUR AI FITNESS COACH</div>
+    </div>
+    <p class="muted center" style="margin:8px 0 4px">30 seconds and your coach builds your plan. You can change it anytime.</p>
+
+    <div class="card">
+      <label>What should we call you?</label>
+      <input id="ob-name" placeholder="e.g. Yahia" maxlength="40" />
+
+      <label>Main goal</label>
+      <div class="choice-grid" id="ob-goal">
+        ${GOALS.map(([k, l]) => `<div class="choice ${k === sel.goal ? "sel" : ""}" data-k="${k}">${l}</div>`).join("")}
+      </div>
+
+      <label>Experience</label>
+      <div class="choice-grid" id="ob-level" style="grid-template-columns:1fr 1fr 1fr">
+        ${LEVELS.map(([k, l]) => `<div class="choice ${k === sel.level ? "sel" : ""}" data-k="${k}">${l}</div>`).join("")}
+      </div>
+
+      <label>Training split</label>
+      <div class="choice-grid" id="ob-style" style="grid-template-columns:1fr">
+        ${STYLES.map(([k, l]) => `<div class="choice ${k === sel.style ? "sel" : ""}" data-k="${k}">${l}</div>`).join("")}
+      </div>
+
+      <label>Days per week: <span id="ob-freq-val" style="color:var(--green)">3</span></label>
+      <input id="ob-freq" type="range" min="1" max="7" value="3" />
+
+      <label>Units</label>
+      <div class="choice-grid" id="ob-units">
+        <div class="choice sel" data-k="kg">kg</div>
+        <div class="choice" data-k="lb">lb</div>
+      </div>
+
+      <label>Equipment you have</label>
+      <div class="chip-row" id="ob-equip">
+        ${EQUIP.map((e) => `<div class="chip ${sel.equip.has(e) ? "sel" : ""}" data-k="${e}">${e}</div>`).join("")}
+      </div>
+
+      <button class="btn" id="ob-submit" style="margin-top:18px">🚀 Build my plan</button>
+    </div>`;
+
+  const pickSingle = (id, key) => {
+    $(id).querySelectorAll(".choice").forEach((c) => {
+      c.onclick = () => {
+        $(id).querySelectorAll(".choice").forEach((x) => x.classList.remove("sel"));
+        c.classList.add("sel");
+        sel[key] = c.dataset.k;
+      };
+    });
+  };
+  pickSingle("#ob-goal", "goal");
+  pickSingle("#ob-level", "level");
+  pickSingle("#ob-style", "style");
+  pickSingle("#ob-units", "units");
+
+  $("#ob-equip").querySelectorAll(".chip").forEach((c) => {
+    c.onclick = () => {
+      const k = c.dataset.k;
+      if (sel.equip.has(k)) { sel.equip.delete(k); c.classList.remove("sel"); }
+      else { sel.equip.add(k); c.classList.add("sel"); }
+    };
+  });
+
+  $("#ob-freq").oninput = (e) => { sel.freq = +e.target.value; $("#ob-freq-val").textContent = sel.freq; };
+
+  $("#ob-submit").onclick = async () => {
+    $("#ob-submit").disabled = true;
+    $("#ob-submit").textContent = "Building…";
+    const equip = [...sel.equip];
+    try {
+      App.state.profile = await api("/profile/onboard", "POST", {
+        name: ($("#ob-name").value || "").trim(),
+        goal: sel.goal, experience_level: sel.level, preferred_style: sel.style,
+        training_frequency: sel.freq, units: sel.units,
+        equipment: equip.length ? equip : ["bodyweight"],
+      });
+      $("#bottom-nav").classList.remove("hidden");
+      setupNav();
+      switchView("today");
+    } catch (e) {
+      toast("Couldn't save: " + e.message);
+      $("#ob-submit").disabled = false;
+      $("#ob-submit").textContent = "🚀 Build my plan";
+    }
+  };
+}
+
+// ----------------------------------------------------------------------------
+// TODAY
+// ----------------------------------------------------------------------------
+const READY = {
+  fresh: ["#00FF87", "FRESH"], ready: ["#00D4FF", "READY"],
+  fatigued: ["#FF6B35", "FATIGUED"], rest: ["#FFD700", "RECOVER"],
+};
+
+async function renderToday() {
+  root().innerHTML = header() + spinner();
+  let plan, insights, achievements;
+  try {
+    [plan, insights, achievements] = await Promise.all([
+      api("/coach/today"), api("/coach/insights"), api("/achievements"),
+    ]);
+  } catch (e) {
+    root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
+    return;
+  }
+
+  celebrate(achievements);
+
+  const [rc, rl] = READY[plan.readiness] || ["#888", plan.readiness.toUpperCase()];
+  let html = header();
+
+  html += `<div class="card coach-hero">
+    <div class="coach-row">
+      <div class="coach-focus">${esc(plan.focus)}</div>
+      <span class="badge-ready" style="color:${rc};border-color:${rc};background:${rc}1a">${rl}</span>
+    </div>
+    <div class="coach-headline">${esc(plan.headline)}</div>
+    <div class="coach-sub">${esc(plan.subtitle)}</div>
+    <div class="coach-readiness">💡 ${esc(plan.readiness_note)}</div>
+  </div>`;
+
+  if (plan.exercises && plan.exercises.length) {
+    html += `<div class="section-title">Today's Session</div>`;
+    plan.exercises.forEach((ex) => {
+      html += `<div class="plan-item">
+        <div class="plan-name">${esc(ex.name)}</div>
+        <div class="plan-scheme">${ex.sets} × ${ex.reps}${ex.target_weight ? " · " + fmtWeight(ex.target_weight) : ""}</div>
+        ${ex.note ? `<div class="plan-note">${esc(ex.note)}</div>` : ""}
+      </div>`;
+    });
+    html += `<button class="btn" id="start-workout">✅ Start this workout</button>
+             <button class="btn btn-ghost" id="adjust-plan">🤖 Ask coach to adjust it</button>`;
+  } else if (plan.already_trained) {
+    html += `<div class="banner">✅ Today's session is logged. Recover well!</div>`;
+  } else {
+    html += `<div class="banner">🧘 Rest day — recovery is when muscle is built. Back tomorrow!</div>`;
+  }
+
+  // Habit stats
+  const goalPct = insights.weekly_goal ? Math.min(100, Math.round(insights.week_sessions / insights.weekly_goal * 100)) : 0;
+  let trend = "—", tcolor = "var(--muted)";
+  if (insights.volume_trend_pct != null) {
+    trend = (insights.volume_trend_pct >= 0 ? "▲ " : "▼ ") + Math.abs(insights.volume_trend_pct) + "%";
+    tcolor = insights.volume_trend_pct >= 0 ? "var(--green)" : "var(--orange)";
+  }
+  html += `<div class="section-title">Your Habit</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-big">${insights.current_streak > 0 ? "🔥" : "💤"} ${insights.current_streak}</div><div class="stat-label">Day Streak</div><div class="stat-sub">Best ${insights.longest_streak}</div></div>
+      <div class="stat"><div class="stat-big">${insights.week_sessions}/${insights.weekly_goal}</div><div class="stat-label">Weekly Goal</div><div class="track"><div class="fill" style="width:${goalPct}%"></div></div></div>
+      <div class="stat"><div class="stat-big" style="color:${tcolor}">${trend}</div><div class="stat-label">Vol vs Last Wk</div><div class="stat-sub">${Math.round(insights.week_volume).toLocaleString()} kg</div></div>
+    </div>`;
+
+  // Weekly review
+  html += `<div class="section-title">This Week with Your Coach</div>
+    <div class="card review">${esc(insights.weekly_review)}</div>`;
+  if (insights.prs_this_week && insights.prs_this_week.length) {
+    html += `<div class="banner">📈 New PRs: <b>${insights.prs_this_week.map((p) => esc(p)).join(", ")}</b></div>`;
+  }
+
+  // Bodyweight quick log
+  html += `<div class="section-title">Today's Bodyweight</div>
+    <div class="card">
+      <div style="display:flex;gap:8px">
+        <input id="bw" type="number" step="0.1" inputmode="decimal" placeholder="Weight (${units()})" style="flex:1" />
+        <button class="btn btn-sm" id="bw-save" style="width:auto;margin-top:0;padding:0 18px">Log</button>
+      </div>
+    </div>`;
+
+  // Recent achievements
+  if (achievements.length) {
+    html += `<div class="section-title">Recent Wins</div><div class="badge-grid">`;
+    achievements.slice(0, 4).forEach((a) => {
+      html += `<div class="badge"><div class="badge-ico">${a.icon}</div><div class="badge-title">${esc(a.title)}</div></div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (!App.state.profile.is_premium) {
+    html += `<div class="card" style="border-color:var(--gold);margin-top:14px">
+      <h4 style="color:var(--gold);font-size:1rem">⭐ CoGym Pro</h4>
+      <p class="muted" style="font-size:.85rem;margin:6px 0 0">Unlimited AI coaching, adaptive programs & deeper analytics. Coming soon.</p>
+    </div>`;
+  }
+
+  root().innerHTML = html;
+
+  const sb = $("#start-workout");
+  if (sb) sb.onclick = async () => {
+    sb.disabled = true; sb.textContent = "Logging…";
+    try { await api("/coach/accept-plan", "POST"); toast("Session logged! 💪"); renderToday(); }
+    catch (e) { toast(e.message); sb.disabled = false; sb.textContent = "✅ Start this workout"; }
+  };
+  const ab = $("#adjust-plan");
+  if (ab) ab.onclick = () => switchView("coach");
+
+  $("#bw-save").onclick = async () => {
+    const v = parseFloat($("#bw").value);
+    if (!v || v <= 0) return toast("Enter your weight");
+    const kg = units() === "lb" ? v / KG_TO_LB : v;
+    try { await api("/body", "POST", { weight_kg: Math.round(kg * 100) / 100 }); toast("Weight logged 📈"); $("#bw").value = ""; }
+    catch (e) { toast(e.message); }
+  };
+}
+
+function celebrate(achievements) {
+  const keys = new Set(achievements.map((a) => a.key));
+  if (!App.state.seen.size && achievements.length) {
+    // First run this device — set baseline, don't spam.
+    App.state.seen = keys;
+    localStorage.setItem("cogym_seen_ach", JSON.stringify([...keys]));
+    return;
+  }
+  const fresh = achievements.filter((a) => !App.state.seen.has(a.key));
+  if (fresh.length) {
+    App.state.seen = keys;
+    localStorage.setItem("cogym_seen_ach", JSON.stringify([...keys]));
+    fresh.forEach((a, i) => setTimeout(() => toast(`${a.icon} ${a.title} unlocked!`), i * 900));
+  }
+}
+
+// ----------------------------------------------------------------------------
+// LOG
+// ----------------------------------------------------------------------------
+async function renderLog() {
+  let html = header();
+  html += `<div class="card">
+    <h3 style="font-size:1.1rem">Log a workout</h3>
+    <p class="muted" style="font-size:.85rem;margin:6px 0 0">Type it like you'd say it — your AI coach structures it.</p>
+    <textarea id="log-text" placeholder="e.g. Bench press 4x8 at 80kg RPE 8, squats 3x5 at 120kg"></textarea>
+    <button class="btn" id="log-btn">Log it</button>
+  </div>
+  <div class="section-title">Recent Workouts</div>
+  <div id="recent">${spinner()}</div>`;
+  root().innerHTML = html;
+
+  $("#log-btn").onclick = async () => {
+    const text = $("#log-text").value.trim();
+    if (!text) return toast("Describe your workout first");
+    const btn = $("#log-btn");
+    btn.disabled = true; btn.textContent = "Parsing with AI…";
+    try {
+      const w = await api("/workouts", "POST", { text });
+      toast(`Logged for ${w.date}! 💪`);
+      $("#log-text").value = "";
+      loadRecent();
+    } catch (e) { toast(e.message); }
+    btn.disabled = false; btn.textContent = "Log it";
+  };
+
+  loadRecent();
+}
+
+async function loadRecent() {
+  try {
+    const workouts = await api("/workouts");
+    if (!workouts.length) { $("#recent").innerHTML = `<p class="muted">No workouts yet. Log your first above!</p>`; return; }
+    // Group by date so multiple sessions on the same day read as one day card.
+    const byDate = {};
+    const order = [];
+    workouts.forEach((w) => {
+      if (!byDate[w.date]) { byDate[w.date] = []; order.push(w.date); }
+      byDate[w.date].push(...(w.exercises || []));
+    });
+    $("#recent").innerHTML = order.slice(0, 10).map((date) => {
+      const ex = byDate[date].map((e) =>
+        `<div class="plan-item" style="border-left-color:var(--blue)">
+           <div class="plan-name">${esc(e.name)}</div>
+           <div class="plan-scheme">${e.sets}×${e.reps} ${e.weight ? "· " + fmtWeight(e.weight) : ""}</div>
+         </div>`).join("");
+      const count = byDate[date].length;
+      return `<div class="card"><div style="color:var(--green);font-family:Oswald;letter-spacing:1px;margin-bottom:8px">${date} · ${count} exercise${count === 1 ? "" : "s"}</div>${ex || '<p class="muted">No exercises</p>'}</div>`;
+    }).join("");
+  } catch (e) { $("#recent").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+// ----------------------------------------------------------------------------
+// PROGRESS
+// ----------------------------------------------------------------------------
+function sparkline(values, color = "#00FF87") {
+  if (!values.length) return "";
+  const w = 300, h = 70, pad = 6;
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = max - min || 1;
+  const pts = values.map((v, i) => {
+    const x = pad + (i / (values.length - 1 || 1)) * (w - 2 * pad);
+    const y = h - pad - ((v - min) / range) * (h - 2 * pad);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+async function renderProgress() {
+  root().innerHTML = header() + spinner();
+  let insights, allAch, body, names;
+  try {
+    [insights, allAch, body, names] = await Promise.all([
+      api("/coach/insights"), api("/achievements/all"), api("/body"), api("/exercises/names"),
+    ]);
+  } catch (e) {
+    root().innerHTML = header() + `<div class="card error">${esc(e.message)}</div>`;
+    return;
+  }
+
+  let html = header();
+  html += `<div class="stat-grid">
+    <div class="stat"><div class="stat-big">${insights.total_workouts}</div><div class="stat-label">Workouts</div></div>
+    <div class="stat"><div class="stat-big">🔥 ${insights.current_streak}</div><div class="stat-label">Streak</div></div>
+    <div class="stat"><div class="stat-big">${insights.longest_streak}</div><div class="stat-label">Best Streak</div></div>
+  </div>`;
+
+  if (insights.next_milestone) {
+    const m = insights.next_milestone;
+    const pct = Math.min(100, Math.round(m.current / m.target * 100));
+    html += `<div class="card"><div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">${esc(m.label)}</span><span style="color:var(--green)">${m.current}/${m.target}</span></div><div class="track" style="margin-top:8px"><div class="fill" style="width:${pct}%"></div></div></div>`;
+  }
+
+  // Bodyweight
+  html += `<div class="section-title">Bodyweight</div>`;
+  if (body.length >= 2) {
+    const f = units() === "lb" ? KG_TO_LB : 1;
+    const vals = body.map((b) => b.weight_kg * f);
+    const cur = vals[vals.length - 1], delta = cur - vals[0];
+    html += `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div class="stat-big">${cur.toFixed(1)} <span style="font-size:.9rem;color:var(--muted)">${units()}</span></div>
+        <div class="muted" style="font-size:.85rem">${delta >= 0 ? "+" : ""}${delta.toFixed(1)} ${units()} all-time</div>
+      </div>
+      ${sparkline(vals, "#00D4FF")}
+    </div>`;
+  } else if (body.length === 1) {
+    const f = units() === "lb" ? KG_TO_LB : 1;
+    const cur = body[0].weight_kg * f;
+    html += `<div class="card">
+      <div class="stat-big">${cur.toFixed(1)} <span style="font-size:.9rem;color:var(--muted)">${units()}</span></div>
+      <div class="muted" style="font-size:.82rem;margin-top:6px">First weigh-in logged 📈 Log again tomorrow and your trend line appears here.</div>
+    </div>`;
+  } else {
+    html += `<div class="card muted">Log your bodyweight on the Today tab to see your trend.</div>`;
+  }
+
+  // Exercise progression
+  html += `<div class="section-title">Exercise Progress</div>`;
+  if (names.length) {
+    html += `<div class="card"><select id="ex-sel">${names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select><div id="ex-chart" style="margin-top:10px">${spinner()}</div></div>`;
+  } else {
+    html += `<div class="card muted">No exercises logged yet.</div>`;
+  }
+
+  // Achievements
+  const unlocked = allAch.filter((a) => a.unlocked).length;
+  html += `<div class="section-title">Achievements <span class="muted" style="font-size:.75rem">(${unlocked}/${allAch.length})</span></div>
+    <div class="badge-grid">${allAch.map((a) =>
+      `<div class="badge ${a.unlocked ? "" : "locked"}"><div class="badge-ico">${a.icon}</div><div class="badge-title">${esc(a.title)}${a.unlocked ? "" : " 🔒"}</div></div>`
+    ).join("")}</div>`;
+
+  root().innerHTML = html;
+
+  const sel = $("#ex-sel");
+  if (sel) {
+    const loadEx = async () => {
+      $("#ex-chart").innerHTML = spinner();
+      try {
+        const metrics = await api("/metrics/" + encodeURIComponent(sel.value));
+        if (!metrics.length) { $("#ex-chart").innerHTML = `<p class="muted">No data.</p>`; return; }
+        const e1 = metrics.map((m) => m.estimated_1rm || 0);
+        const best = Math.max(...e1);
+        $("#ex-chart").innerHTML = `<div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Est. 1RM</span><span style="color:var(--green)">Best ${fmtWeight(best)}</span></div>${sparkline(e1)}`;
+      } catch (e) { $("#ex-chart").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    };
+    sel.onchange = loadEx;
+    loadEx();
+  }
+}
+
+// ----------------------------------------------------------------------------
+// COACH (chat)
+// ----------------------------------------------------------------------------
+const GREETING = "Hey! I'm your CoGym coach. Ask me about training, form, nutrition, or recovery — I can see your recent workouts. You can also just tell me what you trained and I'll log it. Let's get after it! 💪";
+
+async function renderCoach() {
+  if (!App.state.chat) App.state.chat = [{ role: "assistant", content: GREETING }];
+
+  root().innerHTML = header() + `<div class="chat-wrap">
+    <div class="chat-msgs" id="chat-msgs"></div>
+    <div class="chat-input-row">
+      <textarea id="chat-input" placeholder="Ask your coach…" rows="1"></textarea>
+      <button class="chat-send" id="chat-send">➤</button>
+    </div>
+  </div>`;
+
+  renderChatMsgs();
+
+  const input = $("#chat-input");
+  input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; };
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    App.state.chat.push({ role: "user", content: text });
+    input.value = ""; input.style.height = "auto";
+    saveChat(); renderChatMsgs();
+    App.state.chat.push({ role: "assistant", content: "…", pending: true });
+    renderChatMsgs();
+    try {
+      const history = App.state.chat.filter((m) => !m.pending).slice(1, -1)
+        .map((m) => ({ role: m.role, content: m.content }));
+      const res = await api("/chat", "POST", { message: text, history });
+      App.state.chat = App.state.chat.filter((m) => !m.pending);
+      let reply = res.reply || "…";
+      if (res.action_taken && res.action_taken.startsWith("workout_logged")) reply = "✅ " + reply;
+      App.state.chat.push({ role: "assistant", content: reply });
+    } catch (e) {
+      App.state.chat = App.state.chat.filter((m) => !m.pending);
+      App.state.chat.push({ role: "assistant", content: "Couldn't reach the coach: " + e.message });
+    }
+    saveChat(); renderChatMsgs();
+  };
+  $("#chat-send").onclick = send;
+  input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+}
+
+function renderChatMsgs() {
+  const box = $("#chat-msgs");
+  if (!box) return;
+  box.innerHTML = App.state.chat.map((m) =>
+    `<div class="msg ${m.role}">${m.pending ? '<span class="muted">typing…</span>' : esc(m.content)}</div>`
+  ).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+function saveChat() {
+  localStorage.setItem("cogym_chat", JSON.stringify(App.state.chat.filter((m) => !m.pending)));
+}
+
+document.addEventListener("DOMContentLoaded", boot);

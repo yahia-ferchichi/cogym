@@ -60,3 +60,8 @@ known-first-party = ["app"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-v --tb=short"
+
+[dependency-groups]
+dev = [
+    "playwright>=1.60.0",
+]

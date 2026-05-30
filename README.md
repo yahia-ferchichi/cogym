@@ -33,6 +33,24 @@ equipment, split), it greets you each day with a **personalized plan** and a rea
 See `CURRENT_STATE_REPORT.md`, `PRODUCT_AUDIT.md`, `MONETIZATION_PLAN.md`, and `ROADMAP.md` for the
 product thinking behind it.
 
+## 📱 Install it on your phone (no Play Store)
+
+CoGym ships an **installable mobile app (PWA)** served by the backend at `/`. Run the API, open it
+on your phone, and **Add to Home Screen** — or package a real **APK** with PWABuilder. Full steps in
+[`DEPLOY.md`](DEPLOY.md) (free Render hosting + Groq's free LLM tier = $0 to run for one user).
+
+```bash
+uv run uvicorn app.main:app --port 8000   # then open http://localhost:8000 (API + app, one origin)
+```
+
+A 60-second end-to-end demo (recorded by driving the real app in a browser) lives at
+[`demo/cogym_demo.mp4`](demo/cogym_demo.mp4). Regenerate it anytime:
+
+```bash
+uv run uvicorn app.main:app --port 8023 &   # fresh DB recommended
+COGYM_DEMO_URL=http://localhost:8023 uv run python scripts/record_demo.py
+```
+
 ## Tech Stack
 
 | Layer | Technology |

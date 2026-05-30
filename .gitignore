@@ -36,3 +36,7 @@ htmlcov/
 
 # Ruff
 .ruff_cache/
+
+# demo recordings (keep mp4, ignore raw webm)
+demo/*.webm
+*.demo.db
