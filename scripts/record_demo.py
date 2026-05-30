@@ -182,14 +182,15 @@ def main():
         page.evaluate("window.scrollTo({top:0,behavior:'smooth'})")
         beat(800)
 
-        # --- Explore: browse exercises by muscle + equipment ---
+        # --- Explore: interactive body map (tap a muscle, rotate front/back) ---
         tap('.nav-btn[data-view="explore"]', settle=1500)
         beat(700)
-        for m in ("back", "shoulders", "quads"):
+        for sel in ('.bm-region[data-m="chest"]', "#bm-rotate", '.bm-region[data-m="hamstrings"]'):
             try:
-                tap(f'#ex-muscles .chip[data-m="{m}"]', settle=900)
+                tap(sel, settle=1000)
             except Exception as e:  # noqa: BLE001
-                print("muscle tap skipped:", e)
+                print("bodymap tap skipped:", e)
+        beat(400)
         # open one exercise's demo (GIF + how-to) then close
         try:
             tap(".ex-row", settle=2000)

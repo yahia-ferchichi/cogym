@@ -1288,22 +1288,71 @@ const MUSCLE_SYN = {
   hamstrings: ["hamstrings"], glutes: ["glutes"], core: ["abdominals", "abs", "core"], calves: ["calves"],
 };
 
+// Interactive body map: front/back views with tappable muscle regions.
+// r = rect [x,y,w,h,rx]; e = ellipse [cx,cy,rx,ry]. Inert parts have no muscle.
+const BODY = {
+  front: {
+    inert: [["c", 110, 28, 17], ["r", 103, 44, 14, 14, 4], ["r", 55, 120, 15, 44, 7], ["r", 150, 120, 15, 44, 7],
+            ["r", 83, 216, 23, 58, 8], ["r", 114, 216, 23, 58, 8], ["r", 82, 276, 26, 12, 4], ["r", 113, 276, 26, 12, 4]],
+    m: [["shoulders", "e", 78, 66, 16, 12], ["shoulders", "e", 142, 66, 16, 12],
+        ["chest", "r", 82, 58, 24, 28, 6], ["chest", "r", 114, 58, 24, 28, 6],
+        ["biceps", "r", 56, 80, 18, 38, 8], ["biceps", "r", 146, 80, 18, 38, 8],
+        ["core", "r", 92, 90, 36, 48, 6],
+        ["quads", "r", 80, 142, 28, 72, 11], ["quads", "r", 112, 142, 28, 72, 11]],
+  },
+  back: {
+    inert: [["c", 110, 28, 17], ["r", 103, 44, 14, 14, 4], ["r", 55, 120, 15, 44, 7], ["r", 150, 120, 15, 44, 7],
+            ["r", 82, 278, 26, 12, 4], ["r", 113, 278, 26, 12, 4]],
+    m: [["shoulders", "e", 78, 66, 16, 12], ["shoulders", "e", 142, 66, 16, 12],
+        ["triceps", "r", 56, 80, 18, 38, 8], ["triceps", "r", 146, 80, 18, 38, 8],
+        ["back", "r", 82, 58, 56, 54, 8],
+        ["glutes", "r", 86, 116, 48, 30, 13],
+        ["hamstrings", "r", 82, 150, 28, 66, 11], ["hamstrings", "r", 112, 150, 28, 66, 11],
+        ["calves", "r", 84, 222, 23, 54, 9], ["calves", "r", 114, 222, 23, 54, 9]],
+  },
+};
+
+function shapeSvg(s, attrs) {
+  if (s[0] === "c") return `<circle cx="${s[1]}" cy="${s[2]}" r="${s[3]}" ${attrs}/>`;
+  if (s[0] === "e") return `<ellipse cx="${s[1]}" cy="${s[2]}" rx="${s[3]}" ry="${s[4]}" ${attrs}/>`;
+  return `<rect x="${s[1]}" y="${s[2]}" width="${s[3]}" height="${s[4]}" rx="${s[5] || 0}" ${attrs}/>`;
+}
+
+function bodyMap(view, selected) {
+  const v = BODY[view];
+  const inert = v.inert.map((s) => shapeSvg(s, 'class="bm-inert"')).join("");
+  const regions = v.m.map((s) => {
+    const m = s[0];
+    const sel = m === selected ? " bm-sel" : "";
+    return shapeSvg(s.slice(1), `class="bm-region${sel}" data-m="${m}"`);
+  }).join("");
+  return `<svg class="bodymap" viewBox="0 0 220 300" preserveAspectRatio="xMidYMin meet">${inert}${regions}</svg>`;
+}
+
 function renderExplore() {
   const guides = App.state.guides || {};
   const profile = App.state.profile || {};
   if (!App.state.exMuscle) App.state.exMuscle = "chest";
+  if (!App.state.bmView) App.state.bmView = "front";
   if (!App.state.exEquip) {
     App.state.exEquip = new Set([...(profile.equipment || ["bodyweight"]), "bodyweight"]);
   }
   const muscle = App.state.exMuscle;
+  const view = App.state.bmView;
   const allEquip = ["barbell", "dumbbell", "machine", "bodyweight", "kettlebell", "bands"];
 
   let html = header();
-  html += `<div class="section-title" style="margin-top:0">Explore exercises</div>`;
-  html += `<p class="muted" style="font-size:.85rem;margin:0 0 10px">Pick a muscle and filter by what you've got. Tap any exercise for a demo + how-to.</p>`;
+  html += `<div class="section-title" style="margin-top:0">Explore by muscle</div>`;
+  html += `<p class="muted" style="font-size:.85rem;margin:0 0 6px">Tap a muscle on the body — rotate for front/back. Filter by your gear below.</p>`;
 
-  html += `<div class="chip-row" id="ex-muscles">` +
-    EXPLORE_MUSCLES.map((m) => `<div class="chip ${m === muscle ? "sel" : ""}" data-m="${m}">${m}</div>`).join("") + `</div>`;
+  html += `<div class="bodymap-wrap">
+      <div class="bodymap-head">
+        <span class="bm-view-label">${view === "front" ? "FRONT" : "BACK"}</span>
+        <button class="bm-rotate" id="bm-rotate">↻ rotate</button>
+      </div>
+      ${bodyMap(view, muscle)}
+      <div class="bm-current">Selected: <b>${muscle}</b></div>
+    </div>`;
 
   html += `<div class="muted" style="font-size:.66rem;letter-spacing:1px;margin:12px 0 6px">EQUIPMENT</div>`;
   html += `<div class="chip-row" id="ex-equip">` +
@@ -1337,9 +1386,11 @@ function renderExplore() {
   root().innerHTML = html;
   bindGuides();
 
-  root().querySelectorAll("#ex-muscles .chip").forEach((c) => {
-    c.onclick = () => { App.state.exMuscle = c.dataset.m; renderExplore(); };
+  root().querySelectorAll(".bm-region").forEach((r) => {
+    r.onclick = () => { App.state.exMuscle = r.dataset.m; renderExplore(); };
   });
+  const rot = $("#bm-rotate");
+  if (rot) rot.onclick = () => { App.state.bmView = App.state.bmView === "front" ? "back" : "front"; renderExplore(); };
   root().querySelectorAll("#ex-equip .chip").forEach((c) => {
     c.onclick = () => {
       const e = c.dataset.e;
