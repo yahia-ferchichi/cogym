@@ -126,8 +126,24 @@ def main():
             beat(650)
         page.evaluate("window.scrollTo({top:0,behavior:'smooth'})")
         beat(900)
-        tap("#start-workout", settle=2800)  # logs plan -> achievements toast
-        beat(2200)
+
+        # --- Review & edit the session BEFORE validating (autonomy) ---
+        tap("#start-workout", settle=1400)  # opens the editable review
+        beat(900)
+        try:
+            type_into('.sess-row[data-i="0"] .s-f[data-k="weight"]', "72.5", settle=400)
+        except Exception as e:  # noqa: BLE001
+            print("weight fill skipped:", e)
+        # drop an exercise we skipped today
+        try:
+            page.mouse.wheel(0, 300)
+            beat(500)
+            tap(".sess-row:last-of-type .s-del", settle=900)
+        except Exception as e:  # noqa: BLE001
+            print("skip-delete skipped:", e)
+        beat(700)
+        tap("#sess-log", settle=2800)  # validate what I actually did
+        beat(2000)
 
         # --- Log a bodyweight ---
         try:

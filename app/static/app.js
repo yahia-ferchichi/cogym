@@ -256,7 +256,7 @@ async function renderToday() {
         ${ex.note ? `<div class="plan-note">${esc(ex.note)}</div>` : ""}
       </div>`;
     });
-    html += `<button class="btn" id="start-workout">✅ Start this workout</button>
+    html += `<button class="btn" id="start-workout">✅ Review &amp; log workout</button>
              <button class="btn btn-ghost" id="adjust-plan">🤖 Ask coach to adjust it</button>`;
   } else if (plan.already_trained) {
     html += `<div class="banner">✅ Today's session is logged. Recover well!</div>`;
@@ -323,11 +323,7 @@ async function renderToday() {
   root().innerHTML = html;
 
   const sb = $("#start-workout");
-  if (sb) sb.onclick = async () => {
-    sb.disabled = true; sb.textContent = "Logging…";
-    try { await api("/coach/accept-plan", "POST"); toast("Session logged! 💪"); renderToday(); }
-    catch (e) { toast(e.message); sb.disabled = false; sb.textContent = "✅ Start this workout"; }
-  };
+  if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);
   const ab = $("#adjust-plan");
   if (ab) ab.onclick = () => switchView("coach");
 
@@ -388,6 +384,115 @@ function celebrate(achievements) {
     localStorage.setItem("cogym_seen_ach", JSON.stringify([...keys]));
     fresh.forEach((a, i) => setTimeout(() => toast(`${a.icon} ${a.title} unlocked!`), i * 900));
   }
+}
+
+// ----------------------------------------------------------------------------
+// SESSION EDITOR — review & adjust the plan, then validate what you actually did.
+// Embodies SDT autonomy: the plan suggests, you decide. Edit weights/reps/RPE,
+// drop what you skipped, or re-suggest from your history with AI.
+// ----------------------------------------------------------------------------
+function openSession(planExercises, focusLabel) {
+  const f = units() === "lb" ? KG_TO_LB : 1;
+  App.state.session = (planExercises || []).map((ex) => {
+    const kg = ex.target_weight != null ? ex.target_weight : (ex.weight != null ? ex.weight : 0);
+    return {
+      name: ex.name || "",
+      sets: ex.sets || 3,
+      reps: ex.reps || 10,
+      weight: kg ? Math.round(kg * f * 10) / 10 : 0,
+      rpe: ex.rpe || 0,
+    };
+  });
+  App.state.sessionFocus = focusLabel || "Workout";
+  renderSession();
+}
+
+function renderSession() {
+  let html = header();
+  html += `<div class="section-title" style="margin-top:4px">Review: ${esc(App.state.sessionFocus)}</div>`;
+  html += `<p class="muted" style="font-size:.85rem;margin:0 0 12px">Log what you <b>actually did</b> — adjust weights, reps & RPE, or remove anything you skipped. Nothing is saved until you log it.</p>`;
+  html += `<div id="sess-rows"></div>`;
+  html += `<button class="btn btn-ghost btn-sm" id="sess-add">＋ Add exercise</button>`;
+  html += `<button class="btn btn-ghost btn-sm" id="sess-ai" style="margin-top:8px">🤖 Re-suggest from my history</button>`;
+  html += `<button class="btn" id="sess-log" style="margin-top:16px">✅ Log what I did</button>`;
+  html += `<button class="btn btn-ghost btn-sm" id="sess-cancel">Cancel</button>`;
+  root().innerHTML = html;
+  renderSessRows();
+
+  $("#sess-add").onclick = () => {
+    App.state.session.push({ name: "", sets: 3, reps: 10, weight: 0, rpe: 0 });
+    renderSessRows();
+  };
+  $("#sess-cancel").onclick = () => switchView("today");
+
+  $("#sess-ai").onclick = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = "Asking your AI coach…";
+    try {
+      const res = await api("/suggest", "POST");
+      if (res && res.exercises && res.exercises.length) {
+        const f = units() === "lb" ? KG_TO_LB : 1;
+        App.state.session = res.exercises.map((x) => ({
+          name: x.name, sets: x.sets, reps: x.reps,
+          weight: x.weight ? Math.round(x.weight * f * 10) / 10 : 0, rpe: 0,
+        }));
+        renderSessRows();
+        toast("Coach rebuilt your plan from your history 🤖");
+      } else {
+        toast("No suggestion available yet — log a few sessions first.");
+      }
+    } catch (err) { toast(err.message); }
+    btn.disabled = false; btn.textContent = "🤖 Re-suggest from my history";
+  };
+
+  $("#sess-log").onclick = async (e) => {
+    const items = App.state.session.filter((x) => (x.name || "").trim());
+    if (!items.length) return toast("Add at least one exercise, or cancel.");
+    const f = units() === "lb" ? KG_TO_LB : 1;
+    const exercises = items.map((x) => ({
+      name: x.name.trim().toLowerCase(),
+      sets: Math.max(1, parseInt(x.sets) || 1),
+      reps: Math.max(1, parseInt(x.reps) || 1),
+      weight: Math.max(0, (parseFloat(x.weight) || 0) / f),
+      rpe: parseFloat(x.rpe) > 0 ? parseFloat(x.rpe) : null,
+    }));
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = "Logging…";
+    try {
+      await api("/coach/log-session", "POST", { exercises });
+      toast("Session logged! That's another vote cast 💪");
+      switchView("today");
+    } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "✅ Log what I did"; }
+  };
+}
+
+function renderSessRows() {
+  const u = units();
+  const box = $("#sess-rows");
+  if (!box) return;
+  box.innerHTML = App.state.session.map((x, i) => `
+    <div class="sess-row" data-i="${i}">
+      <div class="sess-top">
+        <input class="s-name" data-i="${i}" value="${esc(x.name)}" placeholder="exercise name" />
+        <button class="s-del" data-i="${i}" title="Remove">✕</button>
+      </div>
+      <div class="sess-fields">
+        <label>Sets<input type="number" inputmode="numeric" class="s-f" data-i="${i}" data-k="sets" value="${x.sets}" min="1"></label>
+        <label>Reps<input type="number" inputmode="numeric" class="s-f" data-i="${i}" data-k="reps" value="${x.reps}" min="1"></label>
+        <label>${u}<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="weight" value="${x.weight || ""}" step="2.5" min="0"></label>
+        <label>RPE<input type="number" inputmode="decimal" class="s-f" data-i="${i}" data-k="rpe" value="${x.rpe || ""}" step="0.5" min="0" max="10" placeholder="–"></label>
+      </div>
+    </div>`).join("");
+
+  box.querySelectorAll(".s-name").forEach((inp) => {
+    inp.oninput = () => { App.state.session[+inp.dataset.i].name = inp.value; };
+  });
+  box.querySelectorAll(".s-f").forEach((inp) => {
+    inp.oninput = () => { App.state.session[+inp.dataset.i][inp.dataset.k] = inp.value; };
+  });
+  box.querySelectorAll(".s-del").forEach((btn) => {
+    btn.onclick = () => { App.state.session.splice(+btn.dataset.i, 1); renderSessRows(); };
+  });
 }
 
 // ----------------------------------------------------------------------------

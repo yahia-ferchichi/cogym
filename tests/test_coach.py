@@ -258,6 +258,31 @@ class TestCoach:
         client.post("/api/body", json={"weight_kg": 77.0})
         assert client.get("/api/body/latest").json()["weight_kg"] == 77.0
 
+    def test_log_session_records_edited_workout(self, client):
+        client.post("/api/profile/onboard", json={"equipment": ["barbell"]})
+        resp = client.post(
+            "/api/coach/log-session",
+            json={"exercises": [
+                {"name": "Bench Press", "sets": 4, "reps": 8, "weight": 70, "rpe": 8},
+                {"name": "squat", "sets": 5, "reps": 5, "weight": 100},
+            ]},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["exercises"]) == 2
+        assert data["date"] == date.today().isoformat()
+        # names normalized to lowercase; appears as today's workout
+        names = {e["name"] for e in data["exercises"]}
+        assert "bench press" in names
+        # metrics computed for the session
+        assert client.get("/api/metrics/bench press").json()
+
+    def test_log_session_empty_is_allowed(self, client):
+        client.post("/api/profile/onboard", json={})
+        resp = client.post("/api/coach/log-session", json={"exercises": []})
+        assert resp.status_code == 200
+        assert resp.json()["exercises"] == []
+
     def test_accept_plan_creates_workout(self, client):
         client.post("/api/profile/onboard", json={"equipment": ["barbell", "dumbbell"]})
         resp = client.post("/api/coach/accept-plan")

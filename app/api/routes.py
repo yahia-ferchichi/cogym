@@ -20,6 +20,7 @@ from app.schemas.workout import (
     ExerciseBase,
     ExerciseResponse,
     ExerciseUpdate,
+    LogSessionRequest,
     MetricResponse,
     ProfileResponse,
     ProfileUpdate,
@@ -277,6 +278,35 @@ def coach_insights(db: DB):
 @router.get("/coach/volume", response_model=VolumeLandmarks)
 def coach_volume(db: DB):
     return coach_service.get_volume_landmarks(db)
+
+
+@router.post("/coach/log-session", response_model=WorkoutResponse)
+def log_session(req: LogSessionRequest, db: DB):
+    """Log a reviewed/edited session — the user's final say on what they actually did.
+
+    The plan is a suggestion; this records reality (skipped lifts removed, weights
+    and RPE adjusted). Creates a workout for the date with the given exercises.
+    """
+    target = req.entry_date or date.today()
+    workout = Workout(date=target, raw_input="Reviewed session")
+    db.add(workout)
+    for ex in req.exercises:
+        workout.exercises.append(
+            Exercise(
+                name=ex.name.strip().lower(),
+                sets=ex.sets,
+                reps=ex.reps,
+                weight=ex.weight,
+                rpe=ex.rpe,
+            )
+        )
+    db.flush()
+    if workout.exercises:
+        compute_and_store_metrics(db, workout.exercises, target)
+    db.commit()
+    _unlock_achievements(db)
+    db.refresh(workout)
+    return workout
 
 
 @router.post("/coach/accept-plan", response_model=WorkoutResponse)

@@ -38,6 +38,13 @@ class WorkoutLogRequest(BaseModel):
     text: str
 
 
+class LogSessionRequest(BaseModel):
+    """Log a workout the user has reviewed/edited (validating what they actually did)."""
+
+    exercises: list[ExerciseBase]
+    entry_date: date | None = None  # defaults to today server-side
+
+
 class WorkoutResponse(BaseModel):
     id: int
     date: date
