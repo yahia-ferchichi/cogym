@@ -50,6 +50,9 @@ function toast(msg) {
 }
 
 function units() { return (App.state.profile && App.state.profile.units) || "kg"; }
+// Isometric moves are logged as a timed hold (seconds), not reps/weight. Keep in
+// sync with exercise_library's hold flag so manually-typed/routine planks match too.
+const HOLD_MOVES = new Set(["plank"]);
 // Local YYYY-MM-DD (matches the server's local workout dates; avoids UTC off-by-one).
 function isoLocal(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -927,7 +930,7 @@ function openSession(planExercises, focusLabel) {
     const reps = ex.reps || 10;
     const sets = [];
     for (let s = 0; s < nSets; s++) sets.push({ reps, weight: w, rpe: 0, done: false });
-    return { name: ex.name || "", sets };
+    return { name: ex.name || "", sets, hold: !!ex.is_hold || HOLD_MOVES.has((ex.name || "").trim().toLowerCase()) };
   });
   App.state.sessionFocus = focusLabel || "Workout";
   renderSession();
@@ -1068,11 +1071,14 @@ function renderSessRows() {
   const box = $("#sess-rows");
   if (!box) return;
   box.innerHTML = App.state.session.map((x, i) => {
+    const hold = !!x.hold;  // isometric — log seconds, no weight column
     const setRows = x.sets.map((s, j) => `
       <div class="set-row ${s.done ? "set-done-row" : ""}" data-i="${i}" data-j="${j}">
         <span class="set-num">${j + 1}</span>
-        <input type="number" inputmode="numeric" class="set-f" data-i="${i}" data-j="${j}" data-k="reps" value="${s.reps || ""}" min="1" placeholder="reps">
-        <input type="number" inputmode="decimal" class="set-f wt" data-i="${i}" data-j="${j}" data-k="weight" value="${s.weight || ""}" step="2.5" min="0" placeholder="${u}">
+        <input type="number" inputmode="numeric" class="set-f" data-i="${i}" data-j="${j}" data-k="reps" value="${s.reps || ""}" min="1" placeholder="${hold ? "secs" : "reps"}">
+        ${hold
+          ? `<span class="set-blank">—</span>`
+          : `<input type="number" inputmode="decimal" class="set-f wt" data-i="${i}" data-j="${j}" data-k="weight" value="${s.weight || ""}" step="2.5" min="0" placeholder="${u}">`}
         <input type="number" inputmode="decimal" class="set-f" data-i="${i}" data-j="${j}" data-k="rpe" value="${s.rpe || ""}" step="0.5" min="0" max="10" placeholder="rpe">
         <button class="set-done ${s.done ? "on" : ""}" data-i="${i}" data-j="${j}" title="Done">✓</button>
       </div>`).join("");
@@ -1082,18 +1088,18 @@ function renderSessRows() {
         <input class="s-name" data-i="${i}" value="${esc(x.name)}" title="${esc(x.name)}" placeholder="exercise name" />
         <div class="sess-btns">
           <button class="s-guide" data-i="${i}" title="How to" aria-label="How to">▶</button>
-          <button class="s-wt" data-i="${i}" title="Plate math" aria-label="Plate math">🏋️</button>
+          ${hold ? "" : `<button class="s-wt" data-i="${i}" title="Plate math" aria-label="Plate math">🏋️</button>`}
           <button class="s-del" data-i="${i}" title="Remove" aria-label="Remove exercise">✕</button>
         </div>
       </div>
       ${lastHint(x.name)}
-      <div class="set-head"><span>SET</span><span>REPS</span><span>${u.toUpperCase()}</span><span>RPE</span><span></span></div>
+      <div class="set-head"><span>SET</span><span>${hold ? "SECS" : "REPS"}</span><span>${hold ? "" : u.toUpperCase()}</span><span>RPE</span><span></span></div>
       ${setRows}
       ${e1rmHint(x)}
       <div class="set-actions">
         <button class="set-add" data-i="${i}">＋ set</button>
         <button class="set-rm" data-i="${i}">－ set</button>
-        <button class="set-warm" data-i="${i}">🔥 warm-up</button>
+        ${hold ? "" : `<button class="set-warm" data-i="${i}">🔥 warm-up</button>`}
       </div>
     </div>`;
   }).join("");

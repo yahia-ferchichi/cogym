@@ -167,6 +167,7 @@ textarea { min-height: 90px; resize: vertical; }
 .set-row { margin-bottom: 6px; }
 .set-row .set-num { text-align: center; font-family: 'Oswald'; color: var(--muted); font-size: .9rem; }
 .set-row input { padding: 9px 2px; text-align: center; font-size: 15px; }
+.set-row .set-blank { text-align: center; color: var(--muted); opacity: .4; font-size: 1rem; }
 .set-row.set-done-row input { border-color: var(--green); color: var(--green); }
 .set-row.set-pr input { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 8px rgba(255,215,0,.25); }
 .set-done { background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); border-radius: 9px; height: 38px; font-size: .9rem; }

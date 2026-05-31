@@ -72,6 +72,16 @@ def main() -> int:
             errors.append("calendar: trained day did not light up (0 non-empty lit cells)")
         safe("today", lambda: (pg.click('.nav-btn[data-view="today"]'), pg.wait_for_timeout(900)))
 
+        # Isometric holds must log in seconds with no weight column (regression
+        # guard: a plank used to render REPS + a meaningless KG field).
+        pg.evaluate("openSession([{name:'plank',sets:3,reps:30,is_hold:true}],'QA')")
+        pg.wait_for_timeout(500)
+        head = pg.eval_on_selector(".set-head", "e => e.innerText")
+        if "SECS" not in head or "KG" in head:
+            errors.append(f"hold editor: expected SECS and no KG header, got {head!r}")
+        if len(pg.query_selector_all(".set-blank")) < 1:
+            errors.append("hold editor: weight cell not blanked for a hold")
+
         b.close()
 
     print(f"\n=== QA: {len(errors)} console/page error(s) ===")
