@@ -35,6 +35,9 @@ hardened and polished cycle-by-cycle.
 **Progress & retention**
 - Personal Records board, e1RM charts, **12-week training calendar heatmap**,
   weekly **volume-per-muscle vs 10–20-set landmark**, bodyweight trend.
+- **Bodyweight rep-PRs**: calisthenics moves (pull-ups/dips/push-ups) log weight 0
+  so e1RM was always 0 — the guide now shows "Best set: N reps" so skill progress
+  toward the bodyweight goals CoGym pushes is finally visible.
 - Forgiving **week streak** (rest-day safe), identity "votes", **15 achievements**,
   **goals with live progress bars** (e.g. Deadlift 93/100 kg), shareable progress card.
 
@@ -44,7 +47,7 @@ hardened and polished cycle-by-cycle.
   delete-a-workout, configurable API base, dumbbell logo identity.
 
 **Quality**
-- 114 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
+- 125 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
   `scripts/record_demo.py` records the cursor demo (`demo/cogym_demo.mp4`).
 - Self-caught & fixed bugs: lb/kg shown as kg in 3 places; "deload" message before a
   week started; Explore "0 quads" muscle-name mismatch; QA-harness selector drift.
