@@ -575,7 +575,10 @@ async function renderToday() {
   </div>`;
 
   if (plan.exercises && plan.exercises.length) {
+    const totalSets = plan.exercises.reduce((a, e) => a + (e.sets || 0), 0);
+    const estMin = Math.round(totalSets * 3.5);  // ~3.5 min/set incl. rest
     html += `<div class="section-title">Today's Session <span class="muted" style="font-size:.68rem;font-weight:400">— tap ▶ to see how</span></div>`;
+    html += `<div class="session-summary">🏋️ ${plan.exercises.length} exercises · ${totalSets} sets · ⏱ ~${estMin} min</div>`;
     plan.exercises.forEach((ex) => {
       const g = hasGuide(ex.name);
       html += `<div class="plan-item ${g ? "tappable" : ""}" ${g ? `data-guide="${esc(ex.name)}"` : ""}>
