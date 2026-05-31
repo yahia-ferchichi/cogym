@@ -242,6 +242,31 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_alternatives_endpoint_respects_equipment(self, client):
+        # HTTP wiring: alternatives come from the profile's equipment, exclude self.
+        client.post("/api/profile/onboard", json={"equipment": ["bodyweight"]})
+        alts = client.get("/api/exercises/alternatives/bench%20press").json()["alternatives"]
+        assert "bench press" not in alts
+        assert "barbell row" not in alts  # no barbell when bodyweight-only
+        assert all(isinstance(a, str) for a in alts)
+        # Unknown lift → empty list, still 200.
+        assert client.get("/api/exercises/alternatives/zzz%20unknown").json()["alternatives"] == []
+
+    def test_today_train_param_overrides_rest(self, client):
+        # Route param train=1 turns a fatigue rest-recommendation into a light session.
+        client.post("/api/profile/onboard", json={"preferred_style": "full_body", "equipment": ["barbell"]})
+        today = date.today()
+        for i in range(1, 4):  # trained the last 3 days → fatigued
+            d = (today - timedelta(days=i)).isoformat()
+            client.post(f"/api/workouts/create-empty?date_str={d}")
+            w = client.get(f"/api/workouts/by-date/{d}").json()
+            client.post(f"/api/workouts/{w['id']}/exercises",
+                        json={"name": "squat", "sets": 4, "reps": 5, "weight": 100})
+        rest = client.get("/api/coach/today").json()
+        assert rest["readiness"] == "fatigued" and rest["exercises"] == []
+        light = client.get("/api/coach/today?train=1").json()
+        assert light["exercises"] and "light" in light["focus"].lower()
+
     def test_routines_crud(self, client):
         assert client.get("/api/routines").json() == []
         r = client.post("/api/routines", json={"name": "Push A", "exercises": [
