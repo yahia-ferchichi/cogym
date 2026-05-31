@@ -639,7 +639,7 @@ async function renderToday() {
       const g = hasGuide(ex.name);
       html += `<div class="plan-item ${g ? "tappable" : ""}" ${g ? `data-guide="${esc(ex.name)}"` : ""}>
         <div class="plan-name">${esc(ex.name)}${g ? ' <span class="guide-ico">▶</span>' : ""}</div>
-        <div class="plan-scheme">${ex.sets} × ${ex.reps}${ex.target_weight ? " · " + fmtWeight(ex.target_weight) : ""}</div>
+        <div class="plan-scheme">${ex.sets} × ${ex.reps}${ex.is_hold ? "s" : ""}${ex.target_weight ? " · " + fmtWeight(ex.target_weight) : ""}</div>
         ${ex.note ? `<div class="plan-note">${esc(ex.note)}</div>` : ""}
       </div>`;
     });

@@ -213,9 +213,10 @@ class AchievementResponse(BaseModel):
 class PlannedExercise(BaseModel):
     name: str
     sets: int
-    reps: int
+    reps: int  # for a hold (is_hold=True) this is seconds, not repetitions
     target_weight: float | None = None
     note: str | None = None
+    is_hold: bool = False
 
 
 class TodayPlan(BaseModel):

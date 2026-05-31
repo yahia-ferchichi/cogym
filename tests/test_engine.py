@@ -195,6 +195,32 @@ class TestExerciseLibrary:
         assert "pullups" in focus and "tricep dips" in focus
         assert "hanging leg raise" in focus
 
+    def test_is_hold_flags_isometrics(self):
+        assert exercise_library.is_hold("plank") is True
+        assert exercise_library.is_hold("PLANK") is True  # case-insensitive
+        assert exercise_library.is_hold("squat") is False
+
+
+class TestPlanPrescription:
+    def test_holds_are_timed_and_bodyweight_cue_is_not_pick_a_weight(self, db_session):
+        # Bodyweight + full-body beginner reliably surfaces plank + push ups.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"preferred_style": "full_body", "equipment": [], "experience_level": "beginner"}
+        )
+        plan = coach_service.get_today_plan(db_session)
+        by_name = {e.name: e for e in plan.exercises}
+        assert "plank" in by_name, "expected a core hold in a bodyweight full-body plan"
+        plank = by_name["plank"]
+        assert plank.is_hold is True
+        assert plank.reps >= 20 and plank.target_weight is None  # seconds, no weight
+        assert "weight" not in (plank.note or "").lower()  # don't tell someone to load a plank
+        # Bodyweight rep moves must not say "pick a weight" — there's nothing to load.
+        for name in ("push ups", "bodyweight squat", "hanging leg raise"):
+            ex = by_name.get(name)
+            if ex and ex.target_weight is None and not ex.is_hold:
+                assert "pick a weight" not in (ex.note or "").lower()
+
     def test_plan_biases_toward_goal(self, db_session):
         # A pull-up goal should surface pullups on a pull day even before any history.
         p = profile_service.get_or_create(db_session)

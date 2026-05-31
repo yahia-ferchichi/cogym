@@ -39,14 +39,15 @@ STYLE_CYCLES = {
 
 
 class Ex:
-    __slots__ = ("name", "buckets", "equipment", "muscles", "compound")
+    __slots__ = ("name", "buckets", "equipment", "muscles", "compound", "hold")
 
-    def __init__(self, name, buckets, equipment, muscles, compound):
+    def __init__(self, name, buckets, equipment, muscles, compound, hold=False):
         self.name = name
         self.buckets = set(buckets)
         self.equipment = equipment
         self.muscles = muscles
         self.compound = compound
+        self.hold = hold  # isometric — prescribed as a timed hold (seconds), not reps
 
 
 # name, buckets, equipment, primary muscles, is_compound
@@ -81,7 +82,7 @@ _LIB: list[Ex] = [
     Ex("leg curl", ["legs", "lower"], "machine", ["hamstrings"], False),
     Ex("calf raise", ["legs", "lower"], "machine", ["calves"], False),
     # --- Core / full ---
-    Ex("plank", ["full", "lower", "upper"], "bodyweight", ["core"], False),
+    Ex("plank", ["full", "lower", "upper"], "bodyweight", ["core"], False, hold=True),
     Ex("hanging leg raise", ["full", "upper"], "bodyweight", ["core"], False),
     Ex("kettlebell swing", ["full", "legs"], "kettlebell", ["glutes", "hamstrings", "back"], True),
 ]
@@ -108,6 +109,14 @@ TRACKED_MUSCLES = ["chest", "back", "shoulders", "quads", "hamstrings", "glutes"
 def muscles_for(name: str) -> list[str]:
     """Primary muscles worked by an exercise name (best-effort via the library)."""
     return _MUSCLE_INDEX.get(name.strip().lower(), [])
+
+
+_HOLD_INDEX = {e.name for e in _LIB if e.hold}
+
+
+def is_hold(name: str) -> bool:
+    """True for isometric moves (plank, etc.) — prescribed as a timed hold, not reps."""
+    return name.strip().lower() in _HOLD_INDEX
 
 
 def available_exercises(equipment: list[str]) -> list[Ex]:

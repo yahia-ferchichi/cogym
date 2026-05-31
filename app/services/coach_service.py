@@ -152,9 +152,18 @@ def get_today_plan(db: Session) -> TodayPlan:
         if deload:
             sets = max(2, sets - 1)
         target, note = _progressive_target(db, ex.name, fatigued, deload=deload)
+        is_hold = ex.hold
+        if is_hold:
+            # Isometric: prescribe a timed hold (seconds), never a weight or "reps".
+            reps = 30
+            target = None
+            note = "Hold with a braced core — add 5s when it feels easy."
+        elif target is None and ex.equipment == "bodyweight":
+            # No external load to pick — progress bodyweight moves by adding reps.
+            note = "Bodyweight — own every rep through full range; add a rep when all sets feel strong."
         planned.append(
             PlannedExercise(
-                name=ex.name, sets=sets, reps=reps, target_weight=target, note=note
+                name=ex.name, sets=sets, reps=reps, target_weight=target, note=note, is_hold=is_hold
             )
         )
 
