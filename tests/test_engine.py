@@ -107,6 +107,22 @@ class TestDeload:
         ins = coach_service.get_insights(db_session)
         assert ins.deload_suggested is False
 
+    def test_deload_readiness_is_coherent(self, db_session):
+        # On a deload week the plan's readiness/note must not say "push" while loads drop.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"training_frequency": 1, "preferred_style": "full_body", "equipment": ["barbell"]}
+        )
+        for wk in range(6):
+            base = date.today() - timedelta(days=7 * wk)
+            monday = base - timedelta(days=base.weekday())
+            _workout(db_session, monday + timedelta(days=2), "squat", [(5, 100)])
+        plan = coach_service.get_today_plan(db_session)
+        if plan.exercises:  # only when a training day is shown
+            assert plan.readiness == "deload"
+            assert "push" not in plan.readiness_note.lower()
+            assert "deload" in plan.readiness_note.lower()
+
     def test_progressive_target_deload_is_lighter(self, db_session):
         # Deload prescribes a genuinely lighter load than last time (~15% off).
         _workout(db_session, date.today() - timedelta(days=10), "bench press", [(5, 100)])

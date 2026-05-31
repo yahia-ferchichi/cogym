@@ -141,6 +141,10 @@ def get_today_plan(db: Session) -> TodayPlan:
     # Deload week: after 5+ consecutive goal-meeting weeks, prescribe lighter loads
     # so the plan matches the recovery advice (and trim a set off accessories).
     deload = analytics.week_streak(db, max(1, profile.training_frequency))["week_streak"] >= 5
+    if deload:
+        # Keep the hero coherent with the deload plan — don't say "push" while deloading.
+        readiness = "deload"
+        readiness_note = "Deload week — keep loads light & crisp. Recovery now is what drives your next PR."
 
     planned: list[PlannedExercise] = []
     for ex in chosen:

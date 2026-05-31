@@ -555,6 +555,7 @@ function renderOnboarding() {
 const READY = {
   fresh: ["#00FF87", "FRESH"], ready: ["#00D4FF", "READY"],
   fatigued: ["#FF6B35", "FATIGUED"], rest: ["#FFD700", "RECOVER"],
+  deload: ["#FFD700", "DELOAD"],
 };
 
 // Common lift words -> library exercise key (for goal progress matching).
