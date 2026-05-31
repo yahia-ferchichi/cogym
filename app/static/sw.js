@@ -1,5 +1,5 @@
 // CoGym PWA service worker — app-shell caching for installability + offline shell.
-const CACHE = "cogym-v30";
+const CACHE = "cogym-v31";
 const SHELL = [
   "/",
   "/static/app.css",
@@ -7,10 +7,17 @@ const SHELL = [
   "/manifest.webmanifest",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
+  "/static/bodymap.json",        // Explore body map — available offline after install
+  "/static/exercises/index.json", // exercise guide index (instructions/muscles)
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  // Cache the core shell; tolerate any single optional asset failing.
+  event.waitUntil(
+    caches.open(CACHE).then((c) =>
+      Promise.allSettled(SHELL.map((u) => c.add(u)))
+    )
+  );
   self.skipWaiting();
 });
 
