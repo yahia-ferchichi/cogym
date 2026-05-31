@@ -45,19 +45,23 @@ def main() -> int:
         safe("rotate", lambda: (pg.click("#bm-rotate"), pg.wait_for_timeout(400)))
         for m in ["back", "glutes", "hamstrings", "triceps", "calves"]:
             safe(f"muscle {m}", lambda m=m: (pg.click(f'.bm-region[data-m="{m}"]'), pg.wait_for_timeout(250)))
-        safe("open guide", lambda: (pg.click(".ex-row >> nth=0"), pg.wait_for_timeout(900), pg.click(".modal-close")))
+        # Open a demo, then jump into the session editor from it — works on any
+        # day (no dependency on today's plan / rest-day state), so the editor
+        # power-features below are always exercised.
+        safe("open guide", lambda: (pg.click(".ex-row >> nth=0"), pg.wait_for_timeout(900)))
+        safe("guide->session", lambda: (pg.click("#guide-add"), pg.wait_for_timeout(1200)))
 
-        safe("progress", lambda: (pg.click('.nav-btn[data-view="progress"]'), pg.wait_for_timeout(1400)))
-        safe("today", lambda: (pg.click('.nav-btn[data-view="today"]'), pg.wait_for_timeout(900)))
-
-        # session editor power features
-        safe("open editor", lambda: (pg.click("#start-workout"), pg.wait_for_timeout(1200)))
+        # session editor power features (reliably reachable via the guide above)
         safe("add set", lambda: (pg.click('.set-add[data-i="0"]'), pg.wait_for_timeout(300)))
         safe("plate", lambda: (pg.click('.s-wt[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
         safe("warmup", lambda: (pg.click('.set-warm[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
+        safe("guide-in-editor", lambda: (pg.click('.s-guide[data-i="0"]'), pg.wait_for_timeout(700), pg.click(".modal-close")))
         safe("rest", lambda: (pg.click('.rest-btns [data-sec="60"]'), pg.wait_for_timeout(500)))
         safe("check set", lambda: (pg.click('.set-done[data-i="0"][data-j="0"]'), pg.wait_for_timeout(600)))
         safe("log", lambda: (pg.click("#sess-log"), pg.wait_for_timeout(2500)))
+
+        safe("progress", lambda: (pg.click('.nav-btn[data-view="progress"]'), pg.wait_for_timeout(1400)))
+        safe("today", lambda: (pg.click('.nav-btn[data-view="today"]'), pg.wait_for_timeout(900)))
 
         b.close()
 
