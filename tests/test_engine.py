@@ -93,6 +93,19 @@ class TestVolumeLandmarks:
         assert counts.get("quads", 0) >= 3
 
 
+class TestWeeklyReview:
+    def test_no_deload_message_when_week_not_started(self, db_session):
+        # Trained last week, nothing this week yet -> must NOT say "volume dipped/deload".
+        today = date.today()
+        last_wk = today - timedelta(days=today.weekday() + 7)  # Monday of last week
+        _workout(db_session, last_wk, "bench press", [(8, 80), (8, 80)])
+        profile_service.get_or_create(db_session)
+        ins = coach_service.get_insights(db_session)
+        assert ins.week_sessions == 0
+        assert "dipped" not in ins.weekly_review.lower()
+        assert "deload" not in ins.weekly_review.lower()
+
+
 class TestExerciseLibrary:
     def test_pick_respects_equipment(self):
         picks = exercise_library.pick_exercises("push", ["bodyweight"], "beginner")

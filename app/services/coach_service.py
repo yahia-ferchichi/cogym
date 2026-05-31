@@ -172,7 +172,9 @@ def _weekly_review(
     else:
         remaining = max(0, weekly_goal - week_sessions)
         bits.append(f"{week_sessions} of {weekly_goal} sessions done — {remaining} to go to hit your weekly goal.")
-    if trend is not None:
+    # Only compare volume once there's current-week data — a not-yet-trained week
+    # is naturally "down" and shouldn't trigger discouraging/deload messaging.
+    if trend is not None and week_sessions > 0:
         if trend > 5:
             bits.append(f"Training volume is up {trend:g}% vs last week — you're progressing.")
         elif trend < -10:

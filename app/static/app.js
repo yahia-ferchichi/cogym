@@ -628,7 +628,8 @@ async function renderToday() {
   // Habit stats — lead with the week streak (rest-day safe)
   const goalPct = insights.weekly_goal ? Math.min(100, Math.round(insights.week_sessions / insights.weekly_goal * 100)) : 0;
   let trend = "—", tcolor = "var(--muted)";
-  if (insights.volume_trend_pct != null) {
+  // Only show a trend once this week has volume — an untrained week isn't a real "drop".
+  if (insights.volume_trend_pct != null && insights.week_volume > 0) {
     trend = (insights.volume_trend_pct >= 0 ? "▲ " : "▼ ") + Math.abs(insights.volume_trend_pct) + "%";
     tcolor = insights.volume_trend_pct >= 0 ? "var(--green)" : "var(--orange)";
   }
