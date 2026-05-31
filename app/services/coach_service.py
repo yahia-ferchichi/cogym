@@ -294,8 +294,19 @@ def get_volume_landmarks(db: Session) -> VolumeLandmarks:
     trained = sum(1 for m in muscles if m.sets > 0)
     if trained == 0:
         note = "Log this week's sessions to see your weekly volume per muscle."
-    elif optimal:
-        note = f"{optimal} muscle group(s) in the optimal 10–20 sets/week range. Keep balancing the rest."
     else:
-        note = "Build toward 10–20 working sets per muscle each week for the best growth stimulus."
+        # Be prescriptive, not just descriptive: name the muscle that's over the
+        # productive range (trim) and the trained-but-light one (add) so the chart
+        # tells the user what to actually change — not just where they stand.
+        parts = []
+        if optimal:
+            parts.append(f"{optimal} group{'s' if optimal != 1 else ''} in the 10–20 set sweet spot.")
+        over = [m for m in muscles if m.status == "high"]  # sorted desc → first is highest
+        if over:
+            parts.append(f"{over[0].muscle.title()} is high ({over[0].sets} sets) — trim toward 20 to keep it productive.")
+        light = [m for m in muscles if 0 < m.sets < 10]
+        if light:
+            low = min(light, key=lambda m: m.sets)
+            parts.append(f"{low.muscle.title()} is light ({low.sets} set{'s' if low.sets != 1 else ''}) — add 1–2 sets to balance.")
+        note = " ".join(parts) or "Build toward 10–20 working sets per muscle each week for the best growth stimulus."
     return VolumeLandmarks(muscles=muscles, note=note)

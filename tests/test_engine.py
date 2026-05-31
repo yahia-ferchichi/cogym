@@ -147,6 +147,18 @@ class TestVolumeLandmarks:
         chest = next((m for m in vol.muscles if m.muscle == "chest"), None)
         assert chest is not None and chest.sets >= 20 and chest.status == "high"
 
+    def test_note_is_prescriptive(self, db_session):
+        # Over-volume one muscle and under-train another; the note must name both
+        # with an actionable trim/add — not a generic "keep balancing" line.
+        profile_service.get_or_create(db_session)
+        monday = date.today() - timedelta(days=date.today().weekday())
+        for _ in range(6):  # ~24 chest sets → "high"
+            _workout(db_session, monday, "bench press", [(8, 60), (8, 60), (8, 60), (8, 60)])
+        _workout(db_session, monday, "lateral raise", [(12, 8), (12, 8)])  # ~2 shoulder sets → light
+        note = coach_service.get_volume_landmarks(db_session).note.lower()
+        assert "chest is high" in note and "trim" in note
+        assert "shoulders is light" in note and "add" in note
+
     def test_weekly_volume_by_muscle_maps_exercises(self, db_session):
         today = date.today()
         monday = today - timedelta(days=today.weekday())
