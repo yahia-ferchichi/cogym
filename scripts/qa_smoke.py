@@ -38,9 +38,13 @@ def main() -> int:
             safe(f"nav {v}", lambda v=v: (pg.click(f'.nav-btn[data-view="{v}"]'), pg.wait_for_timeout(900)))
 
         safe("explore", lambda: pg.click('.nav-btn[data-view="explore"]'))
-        pg.wait_for_timeout(600)
-        for m in ["chest", "back", "quads", "biceps", "core", "shoulders", "glutes", "hamstrings"]:
-            safe(f"muscle {m}", lambda m=m: (pg.click(f'#ex-muscles .chip[data-m="{m}"]'), pg.wait_for_timeout(250)))
+        pg.wait_for_timeout(700)
+        # Interactive body map: tap muscles on front, rotate, tap more on back.
+        for m in ["chest", "biceps", "quads", "core", "shoulders"]:
+            safe(f"muscle {m}", lambda m=m: (pg.click(f'.bm-region[data-m="{m}"]'), pg.wait_for_timeout(250)))
+        safe("rotate", lambda: (pg.click("#bm-rotate"), pg.wait_for_timeout(400)))
+        for m in ["back", "glutes", "hamstrings", "triceps", "calves"]:
+            safe(f"muscle {m}", lambda m=m: (pg.click(f'.bm-region[data-m="{m}"]'), pg.wait_for_timeout(250)))
         safe("open guide", lambda: (pg.click(".ex-row >> nth=0"), pg.wait_for_timeout(900), pg.click(".modal-close")))
 
         safe("progress", lambda: (pg.click('.nav-btn[data-view="progress"]'), pg.wait_for_timeout(1400)))
