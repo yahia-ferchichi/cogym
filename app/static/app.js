@@ -858,6 +858,10 @@ async function loadLastPerf() {
     App.state.lastPerf = await api("/exercises/last", "POST", { names });
     renderSessRows();
   } catch (e) { /* hints are best-effort */ }
+  // Snapshot current bests so we can celebrate a PR the instant a set is logged.
+  try {
+    App.state.exBests = (await api("/exercises/bests")) || {};
+  } catch (e) { /* best-effort */ }
 }
 
 function renderSession() {
@@ -1048,11 +1052,31 @@ function renderSessRows() {
   });
   box.querySelectorAll(".set-done").forEach((btn) => {
     btn.onclick = () => {
-      const s = App.state.session[+btn.dataset.i].sets[+btn.dataset.j];
+      const ex = App.state.session[+btn.dataset.i];
+      const s = ex.sets[+btn.dataset.j];
       s.done = !s.done;
       btn.classList.toggle("on", s.done);
-      btn.closest(".set-row").classList.toggle("set-done-row", s.done);
-      if (s.done) startRest(90);  // auto rest timer on completing a set
+      const row = btn.closest(".set-row");
+      row.classList.toggle("set-done-row", s.done);
+      if (s.done) {
+        startRest(90);  // auto rest timer on completing a set
+        // In-the-moment PR: did this set beat the all-time best e1RM?
+        const f = units() === "lb" ? KG_TO_LB : 1;
+        const wkg = (parseFloat(s.weight) || 0) / f, reps = parseInt(s.reps) || 0;
+        if (wkg > 0 && reps > 0) {
+          const e1 = wkg * (1 + reps / 30);
+          const key = (ex.name || "").trim().toLowerCase();
+          const best = (App.state.exBests || {})[key] || 0;
+          if (key && e1 > best + 0.05) {
+            if (!App.state.exBests) App.state.exBests = {};
+            App.state.exBests[key] = Math.round(e1 * 10) / 10;
+            row.classList.add("set-pr");
+            toast(`🏆 PR! ${ex.name} — ${fmtWeight(Math.round(e1 * 10) / 10)} est. 1RM`);
+          }
+        }
+      } else {
+        row.classList.remove("set-pr");
+      }
     };
   });
 }
