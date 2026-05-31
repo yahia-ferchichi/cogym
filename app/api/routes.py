@@ -460,8 +460,10 @@ def delete_goal(goal_id: int, db: DB):
 
 
 @router.get("/coach/today", response_model=TodayPlan)
-def coach_today(db: DB):
-    return coach_service.get_today_plan(db)
+def coach_today(db: DB, train: bool = False):
+    # train=1 overrides a fatigue-driven rest recommendation with a lighter session
+    # (user autonomy — "I feel good today").
+    return coach_service.get_today_plan(db, force_train=train)
 
 
 @router.get("/coach/insights", response_model=CoachInsights)

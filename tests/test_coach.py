@@ -172,6 +172,26 @@ class TestCoach:
         assert plan.readiness == "fatigued"
         assert plan.exercises == []
 
+    def test_fatigued_user_can_force_a_light_session(self, db_session):
+        # Autonomy: opting to train while fatigued yields a real (lighter) session,
+        # not a dead end — fewer sets than fresh, and an honest recovery framing.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"preferred_style": "full_body", "equipment": ["barbell"]}
+        )
+        today = date.today()
+        for i in range(1, 4):
+            _add_workout(db_session, today - timedelta(days=i), [("squat", 3, 5, 100, 8)])
+        fresh_sets = coach_service.get_today_plan(db_session).exercises  # rest card → []
+        assert fresh_sets == []
+        light = coach_service.get_today_plan(db_session, force_train=True)
+        assert light.exercises, "force_train must produce a session"
+        assert "light" in light.focus.lower() or "light" in light.subtitle.lower()
+        # every exercise is trimmed vs the standard scheme (compound 4 → 3)
+        from app.services import exercise_library
+        c_sets = exercise_library.scheme_for(p.goal)[0]
+        assert all(e.sets <= c_sets - 1 for e in light.exercises if not e.is_hold)
+
     def test_progressive_overload_bumps_easy_sets(self, db_session):
         p = profile_service.get_or_create(db_session)
         profile_service.apply_update(

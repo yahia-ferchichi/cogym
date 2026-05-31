@@ -673,6 +673,9 @@ async function renderToday() {
   } else {
     html += `<div class="banner">🧘 Rest day — recovery is when muscle is built. Back tomorrow!</div>`;
     html += recoveryCard();
+    // Autonomy: rest is the recommendation, not a lock. If they feel good, offer a
+    // genuinely lighter session instead of a dead end.
+    html += `<button class="btn btn-ghost btn-sm" id="train-light" style="margin-top:10px">💪 Feeling good? Do a lighter session</button>`;
   }
 
   // Streak message (forgiving, fitness-appropriate) + identity reinforcement
@@ -787,6 +790,15 @@ async function renderToday() {
 
   const sb = $("#start-workout");
   if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);
+  const tl = $("#train-light");
+  if (tl) tl.onclick = async () => {
+    tl.disabled = true; tl.textContent = "Building a light session…";
+    try {
+      const light = await api("/coach/today?train=1");
+      if (light.exercises && light.exercises.length) openSession(light.exercises, light.focus);
+      else toast("Couldn't build a session — take the rest day 🙂");
+    } catch (e) { toast(e.message); tl.disabled = false; }
+  };
   const ab = $("#adjust-plan");
   if (ab) ab.onclick = () => switchView("coach");
   root().querySelectorAll(".routine-chip").forEach((c) => {

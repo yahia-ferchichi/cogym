@@ -100,7 +100,7 @@ def _readiness(db: Session, today: date) -> tuple[str, str]:
     return "fresh", "Fresh and recovered. Great day to push a little."
 
 
-def get_today_plan(db: Session) -> TodayPlan:
+def get_today_plan(db: Session, force_train: bool = False) -> TodayPlan:
     profile = profile_service.get_or_create(db)
     today = date.today()
     equipment = profile_service.equipment_list(profile)
@@ -121,7 +121,10 @@ def get_today_plan(db: Session) -> TodayPlan:
             exercises=[],
         )
 
-    if readiness == "fatigued":
+    # Fatigued → recommend rest, but preserve autonomy: if the user says they feel
+    # good (force_train), give them a genuinely *lighter* session rather than a
+    # hard stop. "The plan suggests; you decide."
+    if readiness == "fatigued" and not force_train:
         return TodayPlan(
             headline=f"{hi} Recovery is where you grow.",
             focus="Rest / Recovery",
@@ -145,10 +148,15 @@ def get_today_plan(db: Session) -> TodayPlan:
     # Deload week: after 5+ consecutive goal-meeting weeks, prescribe lighter loads
     # so the plan matches the recovery advice (and trim a set off accessories).
     deload = analytics.week_streak(db, max(1, profile.training_frequency))["week_streak"] >= 5
+    # Opted-in training on a fatigued day: keep it deliberately light & short.
+    fatigued_light = fatigued and force_train
+    light = deload or fatigued_light
     if deload:
         # Keep the hero coherent with the deload plan — don't say "push" while deloading.
         readiness = "deload"
         readiness_note = "Deload week — keep loads light & crisp. Recovery now is what drives your next PR."
+    elif fatigued_light:
+        readiness_note = "You're still recovering — this is a light session. Keep loads easy and stop if anything feels off."
 
     # Close the plateau loop: if a lift has stalled, deload *that lift* in the plan
     # instead of prescribing a +load the user already can't hit (matches the banner).
@@ -158,7 +166,7 @@ def get_today_plan(db: Session) -> TodayPlan:
     planned: list[PlannedExercise] = []
     for ex in chosen:
         sets, reps = (c_sets, c_reps) if ex.compound else (a_sets, a_reps)
-        if deload:
+        if light:
             sets = max(2, sets - 1)
         is_stalled = plateau_name is not None and ex.name == plateau_name and not deload
         target, note = _progressive_target(db, ex.name, fatigued, deload=deload, plateau=is_stalled)
@@ -178,10 +186,19 @@ def get_today_plan(db: Session) -> TodayPlan:
         )
 
     goal_label = exercise_library.GOALS.get(profile.goal, "your goals")
-    load_note = "🪫 deload week — lighter loads" if deload else "progressive overload applied"
+    if deload:
+        load_note = "🪫 deload week — lighter loads"
+    elif fatigued_light:
+        load_note = "😌 light recovery session"
+    else:
+        load_note = "progressive overload applied"
+    headline = (
+        f"{hi} Light {label} session — recovery mode."
+        if fatigued_light else f"{hi} Today is {label} day."
+    )
     return TodayPlan(
-        headline=f"{hi} Today is {label} day.",
-        focus=label,
+        headline=headline,
+        focus=f"Light {label}" if fatigued_light else label,
         subtitle=f"Built for {goal_label.lower()} • {len(planned)} exercises • {load_note}.",
         readiness=readiness,
         readiness_note=readiness_note,
