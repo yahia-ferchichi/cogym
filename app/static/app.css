@@ -216,6 +216,8 @@ textarea { min-height: 90px; resize: vertical; }
 .bm-region { fill: rgba(0,255,135,.14); stroke: #3a3f48; stroke-width: 1.5; cursor: pointer; transition: fill .15s, stroke .15s; }
 .bm-region:hover { fill: rgba(0,255,135,.28); }
 .bm-region.bm-sel { fill: rgba(0,255,135,.55); stroke: var(--green); stroke-width: 2; }
+.bm-region:focus { outline: none; stroke: var(--green); stroke-width: 2.5; }
+.bm-region:focus-visible { outline: none; stroke: var(--green); stroke-width: 2.5; }
 .bm-current { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 6px; text-transform: capitalize; }
 .bm-current b { color: var(--green); }
 

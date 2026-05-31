@@ -1432,7 +1432,10 @@ function bodyMap(view, selected) {
     const m = item.muscle;
     if (wantInert ? m : !m) return "";
     const cls = m ? `bm-region${m === selected ? " bm-sel" : ""}` : "bm-inert";
-    const attr = m ? ` data-m="${m}"` : "";
+    // Muscle regions are keyboard-focusable buttons; inert shapes are hidden from a11y.
+    const attr = m
+      ? ` data-m="${m}" tabindex="0" role="button" aria-label="${m}${m === selected ? ", selected" : ""}"`
+      : ' aria-hidden="true"';
     return item.polys.map((p) => `<polygon class="${cls}"${attr} points="${p}"/>`).join("");
   }).join("");
   return `<svg class="bodymap" viewBox="${bm.viewBox}" preserveAspectRatio="xMidYMin meet">${draw(true)}${draw(false)}</svg>`;
@@ -1504,7 +1507,9 @@ function renderExplore() {
   bindGuides();
 
   root().querySelectorAll(".bm-region").forEach((r) => {
-    r.onclick = () => { App.state.exMuscle = r.dataset.m; renderExplore(); };
+    const pick = () => { App.state.exMuscle = r.dataset.m; renderExplore(); };
+    r.onclick = pick;
+    r.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
   });
   const rot = $("#bm-rotate");
   if (rot) rot.onclick = () => { App.state.bmView = App.state.bmView === "front" ? "back" : "front"; renderExplore(); };
