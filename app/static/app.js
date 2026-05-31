@@ -942,7 +942,11 @@ function renderSession() {
   renderSessRows();
 
   document.querySelectorAll(".rest-btns [data-sec]").forEach((b) => {
-    b.onclick = () => startRest(parseInt(b.dataset.sec));
+    b.onclick = () => {
+      const sec = parseInt(b.dataset.sec);
+      localStorage.setItem("cogym_rest", sec);  // remember preferred rest length
+      startRest(sec);
+    };
   });
   $("#rest-plus").onclick = () => {
     // bump a running timer by 15s, or start a fresh 15s
@@ -1111,7 +1115,7 @@ function renderSessRows() {
       const row = btn.closest(".set-row");
       row.classList.toggle("set-done-row", s.done);
       if (s.done) {
-        startRest(90);  // auto rest timer on completing a set
+        startRest(parseInt(localStorage.getItem("cogym_rest")) || 90);  // auto-rest at preferred length
         // In-the-moment PR: did this set beat the all-time best e1RM?
         const f = units() === "lb" ? KG_TO_LB : 1;
         const wkg = (parseFloat(s.weight) || 0) / f, reps = parseInt(s.reps) || 0;
