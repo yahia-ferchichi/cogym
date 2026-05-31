@@ -1505,15 +1505,24 @@ async function renderCoach() {
     : "";
 
   root().innerHTML = header() + `<div class="chat-wrap">
+    <div class="chat-head"><span class="muted" style="font-size:.78rem;letter-spacing:1px">AI COACH</span>
+      <button class="chat-clear" id="chat-clear">↺ Clear</button></div>
     <div class="chat-msgs" id="chat-msgs"></div>
     ${promptsHtml}
     <div class="chat-input-row">
       <textarea id="chat-input" placeholder="Ask your coach…" rows="1"></textarea>
-      <button class="chat-send" id="chat-send">➤</button>
+      <button class="chat-send" id="chat-send" aria-label="Send">➤</button>
     </div>
   </div>`;
 
   renderChatMsgs();
+  const clr = $("#chat-clear");
+  if (clr) clr.onclick = () => {
+    if (!confirm("Clear this conversation?")) return;
+    App.state.chat = [{ role: "assistant", content: GREETING }];
+    saveChat();
+    renderCoach();
+  };
 
   const input = $("#chat-input");
   input.oninput = () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; };

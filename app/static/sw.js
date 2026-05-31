@@ -1,5 +1,5 @@
 // CoGym PWA service worker — app-shell caching for installability + offline shell.
-const CACHE = "cogym-v26";
+const CACHE = "cogym-v27";
 const SHELL = [
   "/",
   "/static/app.css",
