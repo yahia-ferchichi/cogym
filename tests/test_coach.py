@@ -204,6 +204,17 @@ class TestCoach:
         assert squat is not None
         assert squat.target_weight > 100
 
+    def test_plan_notes_are_unit_free(self, db_session):
+        # Notes must not bake in "kg"/"lb" — the target weight is shown separately in
+        # the user's units, so a literal unit in the note reads wrong for lb users.
+        from app.services.coach_service import _progressive_target
+        _add_workout(db_session, date.today() - timedelta(days=4), [("bench press", 3, 5, 100, 6)])
+        for kwargs in ({}, {"deload": True}, {"plateau": True}, {"fatigued": True}):
+            fatigued = kwargs.pop("fatigued", False)
+            _, note = _progressive_target(db_session, "bench press", fatigued, **kwargs)
+            low = (note or "").lower()
+            assert "kg" not in low and "lb" not in low, f"unit leaked into note: {note!r}"
+
     def test_insights_endpoint(self, client):
         client.post("/api/profile/onboard", json={"training_frequency": 3})
         resp = client.get("/api/coach/insights")

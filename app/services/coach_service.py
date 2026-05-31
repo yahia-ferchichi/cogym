@@ -74,20 +74,23 @@ def _progressive_target(
         return None, "Pick a weight you can control for all reps"
     w = last.weight
     rpe = last.rpe
+    # Notes stay unit-free of absolute weights — the exact target (shown beside the
+    # scheme) is already formatted in the user's units, so baking "kg" in here would
+    # read wrong for lb users. Keep the *rationale*, drop the hardcoded numbers.
     if deload:
         light = round((w * 0.85) / 2.5) * 2.5  # ~15% lighter, rounded to 2.5kg
-        return max(light, 0.0), f"Deload — ~15% lighter ({light:g}kg vs {w:g}kg), crisp & easy"
+        return max(light, 0.0), "Deload — ~15% lighter than last time, crisp & easy"
     if plateau:
         light = round((w * 0.90) / 2.5) * 2.5  # ~10% lighter to break the stall, then rebuild
-        return max(light, 0.0), f"Plateau breaker — drop to {light:g}kg and rebuild with crisp, fast reps"
+        return max(light, 0.0), "Plateau breaker — drop ~10% and rebuild with crisp, fast reps"
     if fatigued:
-        return round(w, 1), f"Hold {w:g}kg — recover, don't grind"
+        return round(w, 1), "Hold last weight — recover, don't grind"
     if rpe is not None and rpe <= 7:
         bump = 5.0 if w >= 60 else 2.5
-        return round(w + bump, 1), f"Last set felt easy (RPE {rpe:g}) — add {bump:g}kg"
+        return round(w + bump, 1), f"Last set felt easy (RPE {rpe:g}) — go up a notch"
     if rpe is not None and rpe >= 9:
-        return round(w, 1), f"Last set was tough (RPE {rpe:g}) — repeat {w:g}kg"
-    return round(w + 2.5, 1), f"Add 2.5kg from last time ({w:g}kg)"
+        return round(w, 1), f"Last set was tough (RPE {rpe:g}) — repeat that weight"
+    return round(w + 2.5, 1), "Small jump from last time — keep the reps clean"
 
 
 def _readiness(db: Session, today: date) -> tuple[str, str]:
