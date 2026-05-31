@@ -1214,11 +1214,11 @@ function calendarHTML(workouts) {
 
 async function renderProgress() {
   root().innerHTML = header() + spinner();
-  let insights, allAch, body, names, volume, workouts;
+  let insights, allAch, body, names, volume, workouts, bests;
   try {
-    [insights, allAch, body, names, volume, workouts] = await Promise.all([
+    [insights, allAch, body, names, volume, workouts, bests] = await Promise.all([
       api("/coach/insights"), api("/achievements/all"), api("/body"),
-      api("/exercises/names"), api("/coach/volume"), api("/workouts"),
+      api("/exercises/names"), api("/coach/volume"), api("/workouts"), api("/exercises/bests"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">${esc(e.message)}</div>`;
@@ -1236,6 +1236,16 @@ async function renderProgress() {
     const m = insights.next_milestone;
     const pct = Math.min(100, Math.round(m.current / m.target * 100));
     html += `<div class="card"><div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">${esc(m.label)}</span><span style="color:var(--green)">${m.current}/${m.target}</span></div><div class="track" style="margin-top:8px"><div class="fill" style="width:${pct}%"></div></div></div>`;
+  }
+
+  // Personal Records — best estimated 1RM per lift (lifters love this)
+  const prNames = Object.keys(bests || {}).sort((a, b) => bests[b] - bests[a]);
+  if (prNames.length) {
+    html += `<div class="section-title">Personal Records 🏆</div><div class="card pr-board">`;
+    html += prNames.slice(0, 15).map((n) =>
+      `<div class="pr-line"><span class="pr-name">${esc(n)}</span><span class="pr-val">${fmtWeight(bests[n])}</span></div>`
+    ).join("");
+    html += `</div>`;
   }
 
   // Training calendar — 12-week consistency heatmap (visual proof of the habit)
