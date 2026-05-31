@@ -8,7 +8,7 @@ progress fuel intrinsic motivation far better than streaks-as-pressure alone.
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Achievement, UserProfile
@@ -26,6 +26,10 @@ _DEFINITIONS = [
     ("streak_14", "👑", "Relentless", "Hit a 14-day training streak."),
     ("week_goal", "✅", "Goal Crusher", "Met your weekly training goal."),
     ("volume_10k", "🏋️", "Ten Tonne Week", "Moved 10,000 kg in a single week."),
+    ("volume_25k", "🦬", "Volume Beast", "Moved 25,000 kg in a single week."),
+    ("week_streak_4", "📅", "Monthly Machine", "Hit your weekly goal 4 weeks running."),
+    ("body_logged", "⚖️", "Tracking It", "Logged your bodyweight."),
+    ("routine_saved", "📋", "The Architect", "Saved a reusable routine."),
     ("first_pr", "📈", "New PR!", "Set your first personal record."),
 ]
 
@@ -52,6 +56,18 @@ def _earned(db: Session, key: str, profile: UserProfile) -> bool:
         return analytics.sessions_in_week(db) >= max(1, profile.training_frequency)
     if key == "volume_10k":
         return analytics.volume_in_week(db) >= 10_000
+    if key == "volume_25k":
+        return analytics.volume_in_week(db) >= 25_000
+    if key == "week_streak_4":
+        return analytics.week_streak(db, max(1, profile.training_frequency)).get("week_streak", 0) >= 4
+    if key == "body_logged":
+        from app.db.models import BodyMetric
+
+        return db.execute(select(func.count(BodyMetric.id))).scalar() > 0
+    if key == "routine_saved":
+        from app.db.models import Routine
+
+        return db.execute(select(func.count(Routine.id))).scalar() > 0
     if key == "first_pr":
         # A PR exists once any exercise has been logged with measurable load.
         return bool(analytics.prs_in_week(db)) or total >= 2

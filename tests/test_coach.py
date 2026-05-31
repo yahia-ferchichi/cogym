@@ -129,8 +129,20 @@ class TestAchievements:
         resp = client.get("/api/achievements/all")
         assert resp.status_code == 200
         data = resp.json()
-        assert len(data) == 11
+        assert len(data) == 15
         assert all("unlocked" in d for d in data)
+
+    def test_body_logged_achievement_unlocks(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/body", json={"weight_kg": 80})
+        titles = {a["title"] for a in client.get("/api/achievements").json()}
+        assert "Tracking It" in titles
+
+    def test_routine_saved_achievement_unlocks(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/routines", json={"name": "A", "exercises": [{"name": "squat", "sets": 3, "reps": 5}]})
+        titles = {a["title"] for a in client.get("/api/achievements").json()}
+        assert "The Architect" in titles
 
 
 # --- Coach plan & insights ---------------------------------------------------

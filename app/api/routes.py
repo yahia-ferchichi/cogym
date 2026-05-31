@@ -338,6 +338,7 @@ def create_routine(routine: RoutineCreate, db: DB):
     r = Routine(name=routine.name.strip()[:60] or "My Routine", exercises=json.dumps(ex))
     db.add(r)
     db.commit()
+    _unlock_achievements(db)
     db.refresh(r)
     return {"id": r.id, "name": r.name, "exercises": ex}
 
@@ -543,6 +544,7 @@ def log_bodyweight(entry: BodyMetricCreate, db: DB):
     metric = BodyMetric(date=entry_date, weight_kg=entry.weight_kg, note=entry.note)
     db.add(metric)
     db.commit()
+    _unlock_achievements(db)
     db.refresh(metric)
     return metric
 
