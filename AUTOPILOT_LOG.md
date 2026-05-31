@@ -1,0 +1,62 @@
+# Autopilot Log — what changed while you were away
+
+A digest of the autonomous work on branch `coach-transformation` (all **local**,
+nothing pushed). Tests green, lint clean, QA 0 console errors throughout. Live app
+runs at `http://localhost:8002`.
+
+> Every change was additive & reversible — no auth, no payments, no risky DB
+> migrations. Each cycle: critique → implement → `pytest` + `qa_smoke.py` +
+> screenshot-verify → commit only if green.
+
+## The big arc
+CoGym went from a workout **logger** → a complete **AI fitness coach**, then got
+hardened and polished cycle-by-cycle.
+
+## By area
+
+**Coaching & home (TODAY)**
+- Profile onboarding; deterministic daily plan (split rotation, readiness, honest
+  progressive overload); session summary (sets + est. time).
+- AI coach chat (profile + goals aware), now with markdown replies, quick-prompts,
+  and a Clear control.
+- Already-trained state shows what you logged; rest days show a recovery card.
+
+**In-gym logging (beats Strong/Hevy on parity + coaching)**
+- Per-set logging (reps/weight/RPE) with check-off → **auto rest timer** (remembers
+  your preferred length), **plate calculator**, **warm-up ramp**, live e1RM, and an
+  **in-the-moment "🏆 PR!"**. Review-&-edit before validating. "Repeat last workout".
+
+**Explore**
+- Interactive **anatomical body map** (tap a muscle, rotate front/back) → exercises
+  filtered by your equipment, each with an **animated demo GIF + how-to**, your best,
+  and "Start a session with this". (Muscle map: react-body-highlighter, MIT — see
+  `CREDITS.md`. GIFs: Free Exercise DB, public domain.)
+
+**Progress & retention**
+- Personal Records board, e1RM charts, **12-week training calendar heatmap**,
+  weekly **volume-per-muscle vs 10–20-set landmark**, bodyweight trend.
+- Forgiving **week streak** (rest-day safe), identity "votes", **15 achievements**,
+  **goals with live progress bars** (e.g. Deadlift 93/100 kg), shareable progress card.
+
+**Platform**
+- Installable **PWA** (served by FastAPI, offline shell + Explore precache),
+  Settings screen (edit profile, units, Pro toggle), **CSV data export**,
+  delete-a-workout, configurable API base, dumbbell logo identity.
+
+**Quality**
+- 114 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
+  `scripts/record_demo.py` records the cursor demo (`demo/cogym_demo.mp4`).
+- Self-caught & fixed bugs: lb/kg shown as kg in 3 places; "deload" message before a
+  week started; Explore "0 quads" muscle-name mismatch; QA-harness selector drift.
+
+## Docs to skim
+`RESEARCH.md` (retention science + sources), `COMPETITIVE.md` (how we beat
+Strong/Hevy/Fitbod), `DOGFOODING.md` (a week as a lifter), `MONETIZATION_PLAN.md`,
+`ROADMAP.md`, `DEPLOY.md`, `CREDITS.md`.
+
+## Your calls (I won't do these unprompted — outward-facing / architectural)
+1. **Push to GitHub** for backup (all 49 commits are local-only).
+2. **Accounts + Stripe** — the path to actually charge money (needs multi-user auth).
+3. **Push/email notifications** — timed to the week-3 dip & week-6 crisis (needs hosting).
+
+Say the word on any and I'll take it on.
