@@ -99,12 +99,17 @@ function openGuide(name) {
       <div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:12px 0 4px">HOW TO</div>
       <div id="guide-hist"></div>
       <ol class="guide-steps">${steps || "<li>Focus on controlled reps and full range of motion.</li>"}</ol>
+      <button class="btn btn-sm" id="guide-add" style="margin-top:6px">➕ Start a session with this</button>
       <div class="muted" style="font-size:.66rem;margin-top:10px">Demo: Free Exercise DB (public domain)</div>
     </div>`;
   document.body.appendChild(el);
   const close = () => el.remove();
   el.querySelector(".modal-close").onclick = close;
   el.onclick = (ev) => { if (ev.target === el) close(); };
+  el.querySelector("#guide-add").onclick = () => {
+    close();
+    openSession([{ name: (name || "").toLowerCase(), sets: 3, reps: 10 }], name);
+  };
 
   // Your-progress section (SDT competence): best e1RM + trend for this lift.
   (async () => {
