@@ -50,6 +50,10 @@ function toast(msg) {
 }
 
 function units() { return (App.state.profile && App.state.profile.units) || "kg"; }
+// Local YYYY-MM-DD (matches the server's local workout dates; avoids UTC off-by-one).
+function isoLocal(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 function fmtWeight(kg) {
   if (!kg) return "—";
   return units() === "lb" ? `${Math.round(kg * KG_TO_LB)} lb` : `${(+kg).toLocaleString()} kg`;
@@ -1268,7 +1272,7 @@ function calendarHTML(workouts) {
     for (let d = 0; d < 7; d++) {
       const day = new Date(start);
       day.setDate(start.getDate() + wk * 7 + d);
-      const iso = day.toISOString().slice(0, 10);
+      const iso = isoLocal(day);
       const v = vol[iso] || 0;
       let lvl = 0;
       if (v > 0) lvl = Math.min(4, 1 + Math.floor((v / max) * 3.999));
