@@ -50,7 +50,7 @@ hardened and polished cycle-by-cycle.
   delete-a-workout, configurable API base, dumbbell logo identity.
 
 **Quality**
-- 132 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
+- 134 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
   `scripts/record_demo.py` records the cursor demo (`demo/cogym_demo.mp4`).
 - Self-caught & fixed bugs: lb/kg shown as kg in 3 places; "deload" message before a
   week started; Explore "0 quads" muscle-name mismatch; QA-harness selector drift.
