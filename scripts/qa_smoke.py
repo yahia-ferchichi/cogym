@@ -61,6 +61,15 @@ def main() -> int:
         safe("log", lambda: (pg.click("#sess-log"), pg.wait_for_timeout(2500)))
 
         safe("progress", lambda: (pg.click('.nav-btn[data-view="progress"]'), pg.wait_for_timeout(1400)))
+        # The session logged above must light up a calendar cell — the training
+        # calendar is a consistency heatmap, so a trained day can never be blank
+        # (regression guard: it used to stay grey when volume/weight was 0).
+        lit = pg.eval_on_selector_all(
+            ".cal-cell:not(.lvl0):not(.cal-future)",
+            "els => els.filter(e => e.title && !/^\\s*$/.test(e.title)).length",
+        )
+        if lit < 1:
+            errors.append("calendar: trained day did not light up (0 non-empty lit cells)")
         safe("today", lambda: (pg.click('.nav-btn[data-view="today"]'), pg.wait_for_timeout(900)))
 
         b.close()

@@ -1271,9 +1271,14 @@ function sparkline(values, color = "#00FF87") {
 }
 
 function calendarHTML(workouts) {
-  // volume per ISO date
+  // volume per ISO date, plus which days were trained at all. The calendar is a
+  // *consistency* heatmap first: a day you trained must light up even with zero
+  // logged load (bodyweight session, or weights not entered) — volume only shades
+  // it darker. Otherwise calisthenics days look like rest days and the streak lies.
   const vol = {};
+  const trained = {};
   workouts.forEach((w) => {
+    if ((w.exercises || []).length) trained[w.date] = true;
     let v = 0;
     (w.exercises || []).forEach((e) => {
       const d = e.set_details && e.set_details.length ? e.set_details : null;
@@ -1296,8 +1301,11 @@ function calendarHTML(workouts) {
       const v = vol[iso] || 0;
       let lvl = 0;
       if (v > 0) lvl = Math.min(4, 1 + Math.floor((v / max) * 3.999));
+      else if (trained[iso]) lvl = 1; // trained, no external load logged → still a green day
       const future = day > today;
-      const vDisp = v ? " · " + Math.round(v * (units() === "lb" ? KG_TO_LB : 1)) + " " + units() : "";
+      const vDisp = v
+        ? " · " + Math.round(v * (units() === "lb" ? KG_TO_LB : 1)) + " " + units()
+        : (trained[iso] ? " · trained" : "");
       cells += `<div class="cal-cell lvl${lvl}${future ? " cal-future" : ""}" title="${iso}${vDisp}"></div>`;
     }
   }
