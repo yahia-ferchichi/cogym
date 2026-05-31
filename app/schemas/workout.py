@@ -270,6 +270,9 @@ class CoachInsights(BaseModel):
     identity_votes: int = 0
     identity_line: str = ""
     streak_message: str = ""
+    # Periodization: suggest a lighter week after a long hard run (deload science).
+    deload_suggested: bool = False
+    deload_note: str = ""
 
 
 class MuscleVolume(BaseModel):

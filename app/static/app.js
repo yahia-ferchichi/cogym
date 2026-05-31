@@ -659,6 +659,9 @@ async function renderToday() {
   const atRisk = insights.week_streak_at_risk;
   html += `<div class="banner" style="${atRisk ? "border-color:var(--orange);background:rgba(255,107,53,.08)" : ""};margin-top:14px">
     ${esc(insights.streak_message || "")}</div>`;
+  if (insights.deload_suggested && insights.deload_note) {
+    html += `<div class="banner" style="border-color:var(--gold);background:rgba(255,215,0,.07)">${esc(insights.deload_note)}</div>`;
+  }
   if (insights.identity_line) {
     html += `<div class="identity">${esc(insights.identity_line)}</div>`;
   }

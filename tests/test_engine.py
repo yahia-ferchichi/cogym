@@ -87,6 +87,27 @@ class TestWeekStreak:
         assert analytics.days_trained_before_today(db_session, lookback=3, today=today) == 2
 
 
+class TestDeload:
+    def test_deload_suggested_after_long_run(self, db_session):
+        profile_service.get_or_create(db_session)  # goal default 3/wk
+        today = date.today()
+        # 6 consecutive weeks meeting a 1/week goal (set freq=1 for a clean test)
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(db_session, p, {"training_frequency": 1})
+        for wk in range(6):
+            base = today - timedelta(days=7 * wk)
+            monday = base - timedelta(days=base.weekday())
+            _workout(db_session, monday + timedelta(days=1), "squat", [(5, 100)])
+        ins = coach_service.get_insights(db_session)
+        assert ins.deload_suggested is True
+        assert "deload" in ins.deload_note.lower()
+
+    def test_no_deload_when_fresh(self, db_session):
+        profile_service.get_or_create(db_session)
+        ins = coach_service.get_insights(db_session)
+        assert ins.deload_suggested is False
+
+
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):
         profile_service.get_or_create(db_session)

@@ -219,6 +219,14 @@ def get_insights(db: Session) -> CoachInsights:
     total = analytics.total_workouts(db)
     ws = analytics.week_streak(db, weekly_goal)
     longest_week = analytics.longest_week_streak(db, weekly_goal)
+    # Deload science: after ~5+ consecutive goal-meeting weeks, a lighter week aids
+    # recovery and supercompensation. Honest, non-pushy guidance.
+    deload = ws["week_streak"] >= 5
+    deload_note = (
+        f"🪫 {ws['week_streak']} weeks of consistent training — consider a deload this week "
+        "(≈10–20% lighter, or fewer sets). Recovery is when the gains lock in."
+        if deload else ""
+    )
     return CoachInsights(
         current_streak=analytics.current_streak(db),
         longest_streak=analytics.longest_streak(db),
@@ -237,6 +245,8 @@ def get_insights(db: Session) -> CoachInsights:
         identity_votes=total,
         identity_line=_identity_line(total, profile.training_frequency),
         streak_message=_streak_message(ws, longest_week),
+        deload_suggested=deload,
+        deload_note=deload_note,
     )
 
 
