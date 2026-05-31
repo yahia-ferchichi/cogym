@@ -45,7 +45,7 @@ this session._
 
 ## Sun — Recap
 - 😍 Weekly review + the shareable card. I actually sent the card to my training group chat.
-- 😤 The card is great but I wished it could show a **specific PR** I hit, not just the streak. (Nice-to-have.)
+- ✅ The card now headlines a specific PR ("154kg — NEW DEADLIFT PR", gold) when you set one this week, not just the streak.
 
 ---
 
