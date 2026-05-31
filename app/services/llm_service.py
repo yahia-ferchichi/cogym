@@ -210,8 +210,18 @@ def _coach_state(db: Session) -> str:
             parts.append(f"{ins.current_streak}-day streak")
         if ins.deload_suggested:
             parts.append("a deload week is recommended (5+ hard weeks in a row)")
+        if ins.plateau_exercise:
+            parts.append(f"{ins.plateau_exercise} has plateaued (no new best in 3 sessions)")
         if ins.prs_this_week:
             parts.append("new PRs this week: " + ", ".join(ins.prs_this_week[:3]))
+        # Weekly volume balance so the coach can advise where to add/trim sets.
+        vol = coach_service.get_volume_landmarks(db)
+        over = [m.muscle for m in vol.muscles if m.status == "high"]
+        under = [m.muscle for m in vol.muscles if 0 < m.sets < 10]
+        if over:
+            parts.append("over the productive volume range on " + ", ".join(over[:2]))
+        if under:
+            parts.append("low weekly volume on " + ", ".join(under[:2]))
         return ("Current training state: " + "; ".join(parts) + ".") if parts else ""
     except Exception:
         return ""

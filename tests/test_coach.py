@@ -262,6 +262,15 @@ class TestCoach:
         state = _coach_state(db_session)
         assert "sessions this week" in state.lower()
 
+    def test_coach_state_includes_plateau(self, db_session):
+        # The chat coach must know about a detected plateau so it can advise on it.
+        from app.services.llm_service import _coach_state
+        profile_service.get_or_create(db_session)
+        today = date.today()
+        for i, wt in enumerate([100, 102, 101, 100, 101]):
+            _add_workout(db_session, today - timedelta(days=(5 - i) * 4), [("bench press", 3, 5, wt, 8)])
+        assert "plateau" in _coach_state(db_session).lower()
+
     def test_goals_feed_ai_context(self, db_session):
         from app.db.models import Goal
         from app.services import profile_service
