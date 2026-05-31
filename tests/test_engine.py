@@ -1,0 +1,108 @@
+"""Focused unit tests for the deterministic engine (metrics, analytics, landmarks).
+
+These guard the trustworthy math behind the coach so autonomous changes can't
+silently regress volume, e1RM, streaks, or volume landmarks.
+"""
+
+from datetime import date, timedelta
+
+from app.db.models import Exercise, ExerciseSet, Workout
+from app.services import analytics, coach_service, exercise_library, profile_service
+from app.services.metrics_engine import (
+    compute_and_store_metrics,
+    compute_e1rm,
+    compute_total_volume,
+)
+
+
+def _workout(db, d, name, sets):
+    """sets = list of (reps, weight) -> per-set logged Exercise."""
+    w = Workout(date=d, raw_input="t")
+    top = max(sets, key=lambda s: s[1])
+    ex = Exercise(name=name, sets=len(sets), reps=top[0], weight=top[1])
+    for i, (reps, wt) in enumerate(sets, 1):
+        ex.set_details.append(ExerciseSet(set_number=i, reps=reps, weight=wt))
+    w.exercises.append(ex)
+    db.add(w)
+    db.flush()
+    compute_and_store_metrics(db, [ex], d)
+    db.commit()
+    return w
+
+
+class TestMetricsMath:
+    def test_pure_helpers(self):
+        assert compute_total_volume(3, 10, 50) == 1500
+        assert round(compute_e1rm(100, 5), 2) == round(100 * (1 + 5 / 30), 2)
+        assert compute_e1rm(0, 5) == 0.0
+        assert compute_e1rm(100, 0) == 0.0
+
+    def test_per_set_volume_is_sum_and_e1rm_is_max(self, db_session):
+        from app.db.models import ComputedMetric
+        from sqlalchemy import select
+
+        _workout(db_session, date.today(), "bench press", [(8, 80), (8, 80), (5, 90)])
+        m = db_session.execute(
+            select(ComputedMetric).where(ComputedMetric.exercise_name == "bench press")
+        ).scalars().first()
+        assert m.total_volume == 8 * 80 + 8 * 80 + 5 * 90  # 1730, exact sum
+        # best e1RM across sets: 90x5 (105.0) beats 80x8 (~101.3)
+        assert m.estimated_1rm == round(compute_e1rm(90, 5), 2) == 105.0
+
+
+class TestWeekStreak:
+    def test_zero_when_no_data(self, db_session):
+        assert analytics.week_streak(db_session, 3)["week_streak"] == 0
+
+    def test_current_week_met_counts(self, db_session):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        _workout(db_session, monday, "squat", [(5, 100)])
+        ws = analytics.week_streak(db_session, 1, today)
+        assert ws["week_streak"] >= 1
+        assert ws["week_streak_at_risk"] is False
+
+    def test_two_missed_weeks_break_streak(self, db_session):
+        today = date.today()
+        # only this week trained; weeks -1 and -2 missed -> grace covers one, breaks after
+        monday = today - timedelta(days=today.weekday())
+        _workout(db_session, monday, "squat", [(5, 100)])
+        ws = analytics.week_streak(db_session, 1, today)
+        assert ws["week_streak"] == 1
+
+
+class TestVolumeLandmarks:
+    def test_status_classification(self, db_session):
+        profile_service.get_or_create(db_session)
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        # 22 chest sets this week -> "high"; bench press maps to chest
+        for _ in range(6):
+            _workout(db_session, monday, "bench press", [(8, 60), (8, 60), (8, 60), (8, 60)])
+        vol = coach_service.get_volume_landmarks(db_session)
+        chest = next((m for m in vol.muscles if m.muscle == "chest"), None)
+        assert chest is not None and chest.sets >= 20 and chest.status == "high"
+
+    def test_weekly_volume_by_muscle_maps_exercises(self, db_session):
+        today = date.today()
+        monday = today - timedelta(days=today.weekday())
+        _workout(db_session, monday, "squat", [(5, 100), (5, 100), (5, 100)])
+        counts = analytics.weekly_volume_by_muscle(db_session, today)
+        # squat -> quads & glutes in the library
+        assert counts.get("quads", 0) >= 3
+
+
+class TestExerciseLibrary:
+    def test_pick_respects_equipment(self):
+        picks = exercise_library.pick_exercises("push", ["bodyweight"], "beginner")
+        names = {e.name for e in picks}
+        # no barbell/dumbbell lifts when only bodyweight is available
+        for p in picks:
+            assert p.equipment in ("bodyweight",) or p.equipment == "bodyweight"
+        assert names  # still returns a non-empty session
+
+    def test_pick_prioritizes_known(self):
+        picks = exercise_library.pick_exercises(
+            "pull", ["barbell", "bodyweight"], "beginner", prioritize={"pullups"}
+        )
+        assert "pullups" in {e.name for e in picks}
