@@ -38,8 +38,9 @@ class TestMetricsMath:
         assert compute_e1rm(100, 0) == 0.0
 
     def test_per_set_volume_is_sum_and_e1rm_is_max(self, db_session):
-        from app.db.models import ComputedMetric
         from sqlalchemy import select
+
+        from app.db.models import ComputedMetric
 
         _workout(db_session, date.today(), "bench press", [(8, 80), (8, 80), (5, 90)])
         m = db_session.execute(
