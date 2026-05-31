@@ -107,6 +107,17 @@ class TestDeload:
         ins = coach_service.get_insights(db_session)
         assert ins.deload_suggested is False
 
+    def test_progressive_target_deload_is_lighter(self, db_session):
+        # Deload prescribes a genuinely lighter load than last time (~15% off).
+        _workout(db_session, date.today() - timedelta(days=10), "bench press", [(5, 100)])
+        from app.services.coach_service import _progressive_target
+        tgt, note = _progressive_target(db_session, "bench press", fatigued=False, deload=True)
+        assert tgt is not None and tgt < 100
+        assert "deload" in note.lower()
+        # without deload it would progress (>= last)
+        up, _ = _progressive_target(db_session, "bench press", fatigued=False, deload=False)
+        assert up >= 100
+
 
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):

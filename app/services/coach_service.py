@@ -59,17 +59,23 @@ def _next_bucket(db: Session, style: str) -> str:
     return cycle[idx]
 
 
-def _progressive_target(db: Session, name: str, fatigued: bool) -> tuple[float | None, str | None]:
+def _progressive_target(
+    db: Session, name: str, fatigued: bool, deload: bool = False
+) -> tuple[float | None, str | None]:
     """Suggest a load for an exercise based on the user's last performance.
 
     Honest progressive overload: nudge up when the last set felt easy, hold or
-    back off when it was hard or the user is fatigued.
+    back off when hard/fatigued, and prescribe a genuinely lighter load on a
+    deload week so the plan matches the recovery advice.
     """
     last = analytics.last_set_for_exercise(db, name)
     if last is None or last.weight <= 0:
         return None, "Pick a weight you can control for all reps"
     w = last.weight
     rpe = last.rpe
+    if deload:
+        light = round((w * 0.85) / 2.5) * 2.5  # ~15% lighter, rounded to 2.5kg
+        return max(light, 0.0), f"Deload — ~15% lighter ({light:g}kg vs {w:g}kg), crisp & easy"
     if fatigued:
         return round(w, 1), f"Hold {w:g}kg — recover, don't grind"
     if rpe is not None and rpe <= 7:
@@ -132,11 +138,16 @@ def get_today_plan(db: Session) -> TodayPlan:
     )
     c_sets, c_reps, a_sets, a_reps = exercise_library.scheme_for(profile.goal)
     fatigued = readiness == "fatigued"
+    # Deload week: after 5+ consecutive goal-meeting weeks, prescribe lighter loads
+    # so the plan matches the recovery advice (and trim a set off accessories).
+    deload = analytics.week_streak(db, max(1, profile.training_frequency))["week_streak"] >= 5
 
     planned: list[PlannedExercise] = []
     for ex in chosen:
         sets, reps = (c_sets, c_reps) if ex.compound else (a_sets, a_reps)
-        target, note = _progressive_target(db, ex.name, fatigued)
+        if deload:
+            sets = max(2, sets - 1)
+        target, note = _progressive_target(db, ex.name, fatigued, deload=deload)
         planned.append(
             PlannedExercise(
                 name=ex.name, sets=sets, reps=reps, target_weight=target, note=note
@@ -144,10 +155,11 @@ def get_today_plan(db: Session) -> TodayPlan:
         )
 
     goal_label = exercise_library.GOALS.get(profile.goal, "your goals")
+    load_note = "🪫 deload week — lighter loads" if deload else "progressive overload applied"
     return TodayPlan(
         headline=f"{hi} Today is {label} day.",
         focus=label,
-        subtitle=f"Built for {goal_label.lower()} • {len(planned)} exercises • progressive overload applied.",
+        subtitle=f"Built for {goal_label.lower()} • {len(planned)} exercises • {load_note}.",
         readiness=readiness,
         readiness_note=readiness_note,
         already_trained=False,
