@@ -1033,6 +1033,15 @@ async function loadLastPerf() {
   try {
     App.state.exBests = (await api("/exercises/bests")) || {};
   } catch (e) { /* best-effort */ }
+  // Also snapshot best *reps* per lift, so bodyweight moves (e1RM 0) can earn an
+  // in-the-moment rep PR too — not just weighted lifts.
+  App.state.exBestReps = {};
+  await Promise.all(names.map(async (n) => {
+    try {
+      const bs = await api("/exercises/best-set/" + encodeURIComponent(n.toLowerCase()));
+      if (bs && bs.reps) App.state.exBestReps[n.toLowerCase()] = bs.reps;
+    } catch (e) { /* best-effort */ }
+  }));
 }
 
 function renderSession() {
@@ -1256,6 +1265,16 @@ function renderSessRows() {
             App.state.exBests[key] = Math.round(e1 * 10) / 10;
             row.classList.add("set-pr");
             toast(`🏆 PR! ${ex.name} — ${fmtWeight(Math.round(e1 * 10) / 10)} est. 1RM`);
+          }
+        } else if (wkg === 0 && reps > 0) {
+          // Bodyweight rep PR: beat the best logged reps for this move. Only when
+          // there's a known prior best (avoids false PRs on a brand-new lift).
+          const key = (ex.name || "").trim().toLowerCase();
+          const bestReps = (App.state.exBestReps || {})[key] || 0;
+          if (key && bestReps > 0 && reps > bestReps) {
+            App.state.exBestReps[key] = reps;
+            row.classList.add("set-pr");
+            toast(`🏆 Rep PR! ${ex.name} — ${reps} reps`);
           }
         }
       } else {
