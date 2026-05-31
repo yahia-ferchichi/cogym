@@ -274,6 +274,9 @@ class CoachInsights(BaseModel):
     # Periodization: suggest a lighter week after a long hard run (deload science).
     deload_suggested: bool = False
     deload_note: str = ""
+    # Plateau detection: a still-trained lift whose e1RM has stopped progressing.
+    plateau_exercise: str = ""
+    plateau_note: str = ""
 
 
 class MuscleVolume(BaseModel):

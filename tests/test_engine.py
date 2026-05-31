@@ -135,6 +135,35 @@ class TestDeload:
         assert up >= 100
 
 
+class TestPlateauDetection:
+    def test_flags_stalled_lift(self, db_session):
+        # 5 sessions, e1RM never improves past session 2 → plateau.
+        today = date.today()
+        for i, wt in enumerate([100, 102, 101, 100, 101]):
+            _workout(db_session, today - timedelta(days=(5 - i) * 4), "bench press", [(5, wt)])
+        p = analytics.detect_plateau(db_session, today=today)
+        assert p is not None and p["exercise"] == "bench press"
+
+    def test_progressing_lift_is_not_a_plateau(self, db_session):
+        today = date.today()
+        for i, wt in enumerate([100, 102, 104, 106, 108]):  # steady PRs
+            _workout(db_session, today - timedelta(days=(5 - i) * 4), "squat", [(5, wt)])
+        assert analytics.detect_plateau(db_session, today=today) is None
+
+    def test_abandoned_lift_is_ignored(self, db_session):
+        today = date.today()
+        # stalled, but last session was months ago → not a live plateau
+        for i, wt in enumerate([100, 101, 100, 101]):
+            _workout(db_session, today - timedelta(days=120 + (4 - i) * 4), "deadlift", [(5, wt)])
+        assert analytics.detect_plateau(db_session, today=today) is None
+
+    def test_insufficient_history_is_not_flagged(self, db_session):
+        today = date.today()
+        for i, wt in enumerate([100, 100]):
+            _workout(db_session, today - timedelta(days=(2 - i) * 4), "overhead press", [(5, wt)])
+        assert analytics.detect_plateau(db_session, today=today) is None
+
+
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):
         profile_service.get_or_create(db_session)

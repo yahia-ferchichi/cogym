@@ -252,6 +252,16 @@ def get_insights(db: Session) -> CoachInsights:
         "(≈10–20% lighter, or fewer sets). Recovery is when the gains lock in."
         if deload else ""
     )
+    # Plateau detection: flag a still-trained lift that's stopped progressing and
+    # give an evidence-based way out (unit-free so it reads right in kg or lb).
+    plateau = analytics.detect_plateau(db)
+    plateau_exercise = plateau["exercise"] if plateau else ""
+    plateau_note = (
+        f"📉 {plateau_exercise.title()} hasn't set a new best in 3 sessions. "
+        "Break the stall: drop ~10% next session and build back up, earn an extra rep "
+        "before adding load, or swap a close variation for 2–3 weeks."
+        if plateau else ""
+    )
     return CoachInsights(
         current_streak=analytics.current_streak(db),
         longest_streak=analytics.longest_streak(db),
@@ -272,6 +282,8 @@ def get_insights(db: Session) -> CoachInsights:
         streak_message=_streak_message(ws, longest_week),
         deload_suggested=deload,
         deload_note=deload_note,
+        plateau_exercise=plateau_exercise,
+        plateau_note=plateau_note,
     )
 
 

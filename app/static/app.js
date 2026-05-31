@@ -682,6 +682,9 @@ async function renderToday() {
   if (insights.deload_suggested && insights.deload_note) {
     html += `<div class="banner" style="border-color:var(--gold);background:rgba(255,215,0,.07)">${esc(insights.deload_note)}</div>`;
   }
+  if (insights.plateau_note) {
+    html += `<div class="banner" style="border-color:var(--orange);background:rgba(255,107,53,.07)">${esc(insights.plateau_note)}</div>`;
+  }
   if (insights.identity_line) {
     html += `<div class="identity">${esc(insights.identity_line)}</div>`;
   }

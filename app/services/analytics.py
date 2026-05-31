@@ -257,6 +257,53 @@ def last_workout(db: Session) -> Workout | None:
     return db.execute(select(Workout).order_by(Workout.date.desc())).scalars().first()
 
 
+def detect_plateau(
+    db: Session,
+    today: date | None = None,
+    min_sessions: int = 4,
+    window: int = 3,
+    max_stale_days: int = 35,
+) -> dict | None:
+    """Find a *currently-trained* lift whose estimated 1RM has stopped progressing.
+
+    A lift plateaus when it hasn't set a new best e1RM in its last `window` logged
+    sessions, given enough history (`min_sessions`). Abandoned lifts (last session
+    older than `max_stale_days`) are ignored — a plateau is only actionable while
+    you're still training the movement. Among stalled lifts the most-trained one
+    (the user's main lift) is returned. Bodyweight moves (e1RM 0) are excluded.
+    """
+    today = today or date.today()
+    rows = db.execute(
+        select(ComputedMetric.exercise_name, ComputedMetric.date, ComputedMetric.estimated_1rm)
+        .where(ComputedMetric.estimated_1rm > 0)
+        .order_by(ComputedMetric.date)
+    ).all()
+    # exercise -> {date: best e1RM that day} (collapse multiple same-day entries)
+    series: dict[str, dict[date, float]] = {}
+    for name, d, e1rm in rows:
+        by_date = series.setdefault(name, {})
+        by_date[d] = max(by_date.get(d, 0.0), e1rm)
+
+    best: dict | None = None
+    for name, by_date in series.items():
+        points = sorted(by_date.items())  # [(date, e1rm)] ascending
+        if len(points) < min_sessions:
+            continue
+        if (today - points[-1][0]).days > max_stale_days:
+            continue  # not a live plateau
+        recent = points[-window:]
+        before = points[:-window]
+        if not before:
+            continue
+        best_recent = max(e for _, e in recent)
+        best_before = max(e for _, e in before)
+        if best_recent <= best_before + 1e-6:  # no new e1RM in the last `window` sessions
+            cand = {"exercise": name, "e1rm": round(best_before, 1), "sessions": len(points)}
+            if best is None or cand["sessions"] > best["sessions"]:
+                best = cand
+    return best
+
+
 def last_set_for_exercise(db: Session, exercise_name: str) -> Exercise | None:
     """Most recent logged set of an exercise (by workout date)."""
     return (
