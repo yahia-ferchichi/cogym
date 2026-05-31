@@ -563,34 +563,42 @@ const LIFT_ALIASES = {
   overhead: "overhead press", ohp: "overhead press",
 };
 
-// Conservative progress for a measurable strength goal (e.g. "Deadlift 100kg").
-// Returns {pct,bestKg,tgtKg} only when BOTH a weight target and a known lift are clear.
-function goalProgress(title, bests) {
+// Progress for a measurable strength goal vs best e1RM. Handles fixed targets
+// ("Deadlift 100kg") and bodyweight-relative ones ("Bench bodyweight",
+// "Squat 2× bodyweight") when bodyweight is known. Returns null unless a known
+// lift + a resolvable target are both clear.
+function goalProgress(title, bests, bodyweightKg) {
   if (!bests) return null;
   const t = (title || "").toLowerCase();
-  if (t.includes("bodyweight") || t.includes("body weight")) return null;  // not a fixed kg target
-  const m = t.match(/(\d+(?:\.\d+)?)\s*(kg|lb)?/);
-  if (!m) return null;
   let key = null;
   for (const k of Object.keys(bests)) { if (t.includes(k)) { key = k; break; } }
   if (!key) for (const w of Object.keys(LIFT_ALIASES)) {
     if (t.includes(w) && bests[LIFT_ALIASES[w]] != null) { key = LIFT_ALIASES[w]; break; }
   }
   if (!key) return null;
-  const num = parseFloat(m[1]);
-  const tgtKg = m[2] === "lb" ? num / KG_TO_LB : (m[2] === "kg" ? num : (units() === "lb" ? num / KG_TO_LB : num));
-  if (tgtKg <= 0) return null;
   const bestKg = bests[key];
+  let tgtKg;
+  if (t.includes("bodyweight") || t.includes("body weight")) {
+    if (!bodyweightKg) return null;  // can't resolve without a logged bodyweight
+    const mult = t.match(/(\d+(?:\.\d+)?)\s*[x×]/);
+    tgtKg = bodyweightKg * (mult ? parseFloat(mult[1]) : 1);
+  } else {
+    const m = t.match(/(\d+(?:\.\d+)?)\s*(kg|lb)?/);
+    if (!m) return null;
+    const num = parseFloat(m[1]);
+    tgtKg = m[2] === "lb" ? num / KG_TO_LB : (m[2] === "kg" ? num : (units() === "lb" ? num / KG_TO_LB : num));
+  }
+  if (tgtKg <= 0) return null;
   return { pct: Math.min(100, Math.round((bestKg / tgtKg) * 100)), bestKg, tgtKg };
 }
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals, routines, bests, recentWorkouts;
+  let plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest;
   try {
-    [plan, insights, achievements, goals, routines, bests, recentWorkouts] = await Promise.all([
+    [plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest] = await Promise.all([
       api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
-      api("/exercises/bests"), api("/workouts"),
+      api("/exercises/bests"), api("/workouts"), api("/body/latest"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -670,7 +678,7 @@ async function renderToday() {
   html += `<div class="section-title">🎯 Your Goals <span class="muted" style="font-size:.68rem;font-weight:400">— the coach builds toward these</span></div>`;
   html += `<div class="goals-wrap">`;
   (goals || []).forEach((g) => {
-    const prog = g.done ? null : goalProgress(g.title, bests);
+    const prog = g.done ? null : goalProgress(g.title, bests, bwLatest && bwLatest.weight_kg);
     const progHtml = prog
       ? `<div class="goal-prog"><div class="track"><div class="fill" style="width:${prog.pct}%"></div></div>
          <span class="goal-prog-label">${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%</span></div>`
