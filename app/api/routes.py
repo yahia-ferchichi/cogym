@@ -190,6 +190,31 @@ def delete_exercise(exercise_id: int, db: DB):
     return {"detail": "Exercise deleted"}
 
 
+@router.delete("/workouts/{workout_id}")
+def delete_workout(workout_id: int, db: DB):
+    """Delete a workout (and its computed metrics for that day) — fix a mis-log."""
+    workout = db.get(Workout, workout_id)
+    if not workout:
+        raise HTTPException(status_code=404, detail="Workout not found")
+    names = {e.name for e in workout.exercises}
+    if names:
+        stale = (
+            db.execute(
+                select(ComputedMetric).where(
+                    ComputedMetric.date == workout.date,
+                    ComputedMetric.exercise_name.in_(names),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for m in stale:
+            db.delete(m)
+    db.delete(workout)
+    db.commit()
+    return {"detail": "Workout deleted"}
+
+
 @router.get("/metrics/{exercise_name}", response_model=list[MetricResponse])
 def get_metrics(exercise_name: str, db: DB):
     stmt = (

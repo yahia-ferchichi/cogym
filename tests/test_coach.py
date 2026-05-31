@@ -292,6 +292,19 @@ class TestCoach:
         client.post("/api/body", json={"weight_kg": 77.0})
         assert client.get("/api/body/latest").json()["weight_kg"] == 77.0
 
+    def test_delete_workout(self, client):
+        client.post("/api/profile/onboard", json={})
+        w = client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "bench press", "sets": [{"reps": 5, "weight": 100}]},
+        ]}).json()
+        assert len(client.get("/api/workouts").json()) == 1
+        assert client.get("/api/metrics/bench press").json()  # metric exists
+        resp = client.delete(f"/api/workouts/{w['id']}")
+        assert resp.status_code == 200
+        assert client.get("/api/workouts").json() == []
+        assert client.get("/api/metrics/bench press").json() == []  # stale metric cleaned
+        assert client.delete(f"/api/workouts/{w['id']}").status_code == 404
+
     def test_log_session_records_edited_workout(self, client):
         client.post("/api/profile/onboard", json={"equipment": ["barbell"]})
         resp = client.post(

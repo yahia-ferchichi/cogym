@@ -1119,10 +1119,12 @@ async function loadRecent() {
     if (!workouts.length) { $("#recent").innerHTML = `<p class="muted">No workouts yet. Log your first above!</p>`; return; }
     // Group by date so multiple sessions on the same day read as one day card.
     const byDate = {};
+    const ids = {};
     const order = [];
     workouts.forEach((w) => {
-      if (!byDate[w.date]) { byDate[w.date] = []; order.push(w.date); }
+      if (!byDate[w.date]) { byDate[w.date] = []; ids[w.date] = []; order.push(w.date); }
       byDate[w.date].push(...(w.exercises || []));
+      ids[w.date].push(w.id);
     });
     $("#recent").innerHTML = order.slice(0, 10).map((date) => {
       const ex = byDate[date].map((e) => {
@@ -1133,9 +1135,22 @@ async function loadRecent() {
          </div>`;
       }).join("");
       const count = byDate[date].length;
-      return `<div class="card"><div style="color:var(--green);font-family:Oswald;letter-spacing:1px;margin-bottom:8px">${date} · ${count} exercise${count === 1 ? "" : "s"}</div>${ex || '<p class="muted">No exercises</p>'}</div>`;
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="color:var(--green);font-family:Oswald;letter-spacing:1px">${date} · ${count} exercise${count === 1 ? "" : "s"}</span>
+          <button class="wk-del" data-ids="${ids[date].join(",")}" data-date="${date}" title="Delete">🗑</button>
+        </div>${ex || '<p class="muted">No exercises</p>'}</div>`;
     }).join("");
     bindGuides($("#recent"));
+    $("#recent").querySelectorAll(".wk-del").forEach((btn) => {
+      btn.onclick = async () => {
+        if (!confirm(`Delete the workout from ${btn.dataset.date}? This can't be undone.`)) return;
+        try {
+          for (const id of btn.dataset.ids.split(",")) await api(`/workouts/${id}`, "DELETE");
+          toast("Workout deleted"); loadRecent();
+        } catch (e) { toast(e.message); }
+      };
+    });
   } catch (e) { $("#recent").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
 }
 
