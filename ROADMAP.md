@@ -68,9 +68,12 @@ The product flipped from a **workout logger** to an **AI coach**:
 - **Impact 4 / Effort 3 / Risk 2.** Bodyweight logging + trend is shipped. Next: progress photos
   and macro/calorie targets to complete the body-composition picture (strong Pro hook).
 
-### 6. Plateau detection & smart deloads
+### 6. Plateau detection & smart deloads — ✅ SHIPPED (detection)
 - **Impact 4 / Effort 3 / Risk 3.** Flag stalled e1RM, recommend deloads. Real coaching value and a
   natural upgrade trigger.
+- Done: `analytics.detect_plateau` flags a still-trained lift with no new e1RM best in its last 3
+  sessions and surfaces an evidence-based fix on Today. Smart per-lift auto-deload of the plan
+  remains a future extension.
 
 ### 7. Native-grade mobile experience
 - **Impact 4 / Effort 4 / Risk 3.** Most lifters log at the gym, on a phone, one-handed. Streamlit
