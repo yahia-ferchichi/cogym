@@ -150,8 +150,9 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* --- Session editor --- */
 .sess-row { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-.sess-top { display: flex; gap: 8px; align-items: center; }
-.sess-top .s-name { flex: 1; font-weight: 600; padding: 10px; }
+.sess-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sess-top .s-name { flex: 1 1 100%; font-weight: 600; padding: 10px; }
+.sess-btns { flex: 1 1 100%; display: flex; justify-content: flex-end; gap: 8px; }
 .s-del { background: transparent; border: 1px solid var(--border); color: var(--orange); border-radius: 10px; width: 40px; height: 40px; font-size: 1rem; flex-shrink: 0; }
 .s-del:active { background: rgba(255,107,53,.12); }
 .sess-fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }

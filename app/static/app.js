@@ -1048,10 +1048,12 @@ function renderSessRows() {
     return `
     <div class="sess-row" data-i="${i}">
       <div class="sess-top">
-        <input class="s-name" data-i="${i}" value="${esc(x.name)}" placeholder="exercise name" />
-        <button class="s-guide" data-i="${i}" title="How to">▶</button>
-        <button class="s-wt" data-i="${i}" title="Plate math">🏋️</button>
-        <button class="s-del" data-i="${i}" title="Remove">✕</button>
+        <input class="s-name" data-i="${i}" value="${esc(x.name)}" title="${esc(x.name)}" placeholder="exercise name" />
+        <div class="sess-btns">
+          <button class="s-guide" data-i="${i}" title="How to" aria-label="How to">▶</button>
+          <button class="s-wt" data-i="${i}" title="Plate math" aria-label="Plate math">🏋️</button>
+          <button class="s-del" data-i="${i}" title="Remove" aria-label="Remove exercise">✕</button>
+        </div>
       </div>
       ${lastHint(x.name)}
       <div class="set-head"><span>SET</span><span>REPS</span><span>${u.toUpperCase()}</span><span>RPE</span><span></span></div>
