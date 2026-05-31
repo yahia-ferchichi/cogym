@@ -619,6 +619,7 @@ async function renderToday() {
 
   celebrate(achievements);
   celebratePRs(insights.prs_this_week || []);
+  celebrateGoals(goals || [], bests, bwLatest && bwLatest.weight_kg);
 
   const [rc, rl] = READY[plan.readiness] || ["#888", plan.readiness.toUpperCase()];
   let html = header();
@@ -697,11 +698,15 @@ async function renderToday() {
   html += `<div class="goals-wrap">`;
   (goals || []).forEach((g) => {
     const prog = g.done ? null : goalProgress(g.title, bests, bwLatest && bwLatest.weight_kg);
+    const hit = prog && prog.pct >= 100;  // measurable goal reached but not yet logged
     const progHtml = prog
-      ? `<div class="goal-prog"><div class="track"><div class="fill" style="width:${prog.pct}%"></div></div>
-         <span class="goal-prog-label">${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%</span></div>`
+      ? (hit
+        ? `<div class="goal-prog goal-hit"><div class="track"><div class="fill" style="width:100%"></div></div>
+           <span class="goal-prog-label">🎉 Goal smashed — tap ✅ to log it!</span></div>`
+        : `<div class="goal-prog"><div class="track"><div class="fill" style="width:${prog.pct}%"></div></div>
+           <span class="goal-prog-label">${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%</span></div>`)
       : "";
-    html += `<div class="goal-chip ${g.done ? "done" : ""}">
+    html += `<div class="goal-chip ${g.done ? "done" : ""} ${hit ? "hit" : ""}">
       <span class="goal-toggle" data-id="${g.id}">${g.done ? "✅" : "⭕"}</span>
       <span class="goal-text">${esc(g.title)}</span>
       <span class="goal-del" data-id="${g.id}">✕</span>
@@ -918,6 +923,25 @@ function celebratePRs(prs) {
   if (fresh.length) {
     localStorage.setItem("cogym_seen_prs", JSON.stringify([...keys]));
     fresh.forEach((p, i) => setTimeout(() => toast(`🎉 NEW PR — ${p.replace(/\b\w/g, (c) => c.toUpperCase())}!`), 300 + i * 1100));
+  }
+}
+
+function celebrateGoals(goals, bests, bwKg) {
+  // Toast the moment a measurable goal first crosses 100% — goal achievement is
+  // one of the strongest retention triggers. localStorage-baselined like PRs so
+  // pre-existing hits don't spam on first load.
+  const hit = (goals || [])
+    .filter((g) => !g.done)
+    .filter((g) => { const p = goalProgress(g.title, bests, bwKg); return p && p.pct >= 100; })
+    .map((g) => g.title.toLowerCase());
+  let seen = JSON.parse(localStorage.getItem("cogym_seen_goals") || "null");
+  if (seen === null) { localStorage.setItem("cogym_seen_goals", JSON.stringify(hit)); return; }
+  seen = new Set(seen);
+  const fresh = hit.filter((t) => !seen.has(t));
+  if (fresh.length) {
+    localStorage.setItem("cogym_seen_goals", JSON.stringify(hit));
+    fresh.forEach((t, i) => setTimeout(
+      () => toast(`🎯 Goal smashed: ${t.replace(/\b\w/g, (c) => c.toUpperCase())}! Tap ✅ to log it.`), 500 + i * 1100));
   }
 }
 
