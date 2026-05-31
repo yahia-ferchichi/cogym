@@ -60,13 +60,14 @@ def _next_bucket(db: Session, style: str) -> str:
 
 
 def _progressive_target(
-    db: Session, name: str, fatigued: bool, deload: bool = False
+    db: Session, name: str, fatigued: bool, deload: bool = False, plateau: bool = False
 ) -> tuple[float | None, str | None]:
     """Suggest a load for an exercise based on the user's last performance.
 
     Honest progressive overload: nudge up when the last set felt easy, hold or
-    back off when hard/fatigued, and prescribe a genuinely lighter load on a
-    deload week so the plan matches the recovery advice.
+    back off when hard/fatigued, prescribe a genuinely lighter load on a deload
+    week, and — when a lift has stalled — drop ~10% to break the plateau instead
+    of repeating the same load the user can't push past.
     """
     last = analytics.last_set_for_exercise(db, name)
     if last is None or last.weight <= 0:
@@ -76,6 +77,9 @@ def _progressive_target(
     if deload:
         light = round((w * 0.85) / 2.5) * 2.5  # ~15% lighter, rounded to 2.5kg
         return max(light, 0.0), f"Deload — ~15% lighter ({light:g}kg vs {w:g}kg), crisp & easy"
+    if plateau:
+        light = round((w * 0.90) / 2.5) * 2.5  # ~10% lighter to break the stall, then rebuild
+        return max(light, 0.0), f"Plateau breaker — drop to {light:g}kg and rebuild with crisp, fast reps"
     if fatigued:
         return round(w, 1), f"Hold {w:g}kg — recover, don't grind"
     if rpe is not None and rpe <= 7:
@@ -146,12 +150,18 @@ def get_today_plan(db: Session) -> TodayPlan:
         readiness = "deload"
         readiness_note = "Deload week — keep loads light & crisp. Recovery now is what drives your next PR."
 
+    # Close the plateau loop: if a lift has stalled, deload *that lift* in the plan
+    # instead of prescribing a +load the user already can't hit (matches the banner).
+    plateau = analytics.detect_plateau(db)
+    plateau_name = plateau["exercise"] if plateau else None
+
     planned: list[PlannedExercise] = []
     for ex in chosen:
         sets, reps = (c_sets, c_reps) if ex.compound else (a_sets, a_reps)
         if deload:
             sets = max(2, sets - 1)
-        target, note = _progressive_target(db, ex.name, fatigued, deload=deload)
+        is_stalled = plateau_name is not None and ex.name == plateau_name and not deload
+        target, note = _progressive_target(db, ex.name, fatigued, deload=deload, plateau=is_stalled)
         is_hold = ex.hold
         if is_hold:
             # Isometric: prescribe a timed hold (seconds), never a weight or "reps".

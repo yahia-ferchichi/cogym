@@ -163,6 +163,27 @@ class TestPlateauDetection:
             _workout(db_session, today - timedelta(days=(2 - i) * 4), "overhead press", [(5, wt)])
         assert analytics.detect_plateau(db_session, today=today) is None
 
+    def test_progressive_target_plateau_is_lighter(self, db_session):
+        _workout(db_session, date.today() - timedelta(days=4), "bench press", [(5, 100)])
+        from app.services.coach_service import _progressive_target
+        tgt, note = _progressive_target(db_session, "bench press", fatigued=False, plateau=True)
+        assert tgt is not None and tgt < 100 and "plateau" in note.lower()
+
+    def test_plan_deloads_a_plateaued_lift(self, db_session):
+        # A stalled lift that lands in today's plan must be deloaded, not bumped.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"preferred_style": "full_body", "equipment": ["barbell"]}
+        )
+        today = date.today()
+        for i, wt in enumerate([100, 102, 101, 100, 101]):  # squat e1RM flat → plateau
+            _workout(db_session, today - timedelta(days=(5 - i) * 4), "squat", [(5, wt)])
+        plan = coach_service.get_today_plan(db_session)
+        sq = next((e for e in plan.exercises if e.name == "squat"), None)
+        assert sq is not None, "squat should appear in a barbell full-body plan"
+        assert sq.target_weight is not None and sq.target_weight < 101
+        assert "plateau" in (sq.note or "").lower()
+
 
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):
