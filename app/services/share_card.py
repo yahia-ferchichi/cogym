@@ -19,6 +19,7 @@ W, H = 1080, 1350
 BG = (14, 17, 23)
 SURFACE = (26, 29, 35)
 GREEN = (0, 255, 135)
+GOLD = (255, 215, 0)
 BLUE = (0, 212, 255)
 TEXT = (250, 250, 250)
 MUTED = (139, 145, 155)
@@ -49,8 +50,11 @@ def _center(draw, y, text, font, fill):
     draw.text(((W - w) / 2, y), text, font=font, fill=fill)
 
 
-def _hero(insights):
-    """Big number: week streak, else day streak, else total workouts."""
+def _hero(insights, pr=None):
+    """Big number. A fresh PR headlines when present (most brag-worthy), else the
+    week streak, day streak, or total. `pr` = (exercise_name, value_str)."""
+    if pr:
+        return pr[1], f"NEW {pr[0].upper()[:14]} PR"
     if insights.week_streak >= 1:
         return str(insights.week_streak), "WEEK STREAK"
     if insights.current_streak >= 1:
@@ -58,10 +62,10 @@ def _hero(insights):
     return str(insights.total_workouts), "WORKOUTS LOGGED"
 
 
-def _stat_trio(insights, best_e1rm, units_lb):
-    """Up to 3 supporting stats that never repeat the hero metric (no 'DAY STREAK'
-    shown twice). Order: total, the *other* streak, top lift."""
-    _, hero_label = _hero(insights)
+def _stat_trio(insights, best_e1rm, units_lb, pr=None):
+    """Up to 3 supporting stats that never repeat the hero (no metric shown twice).
+    Order: total, a streak that isn't the hero, top lift (unless it's the PR)."""
+    _, hero_label = _hero(insights, pr)
     trio = []
     if hero_label != "WORKOUTS LOGGED":
         trio.append((str(insights.total_workouts), "TOTAL"))
@@ -70,9 +74,12 @@ def _stat_trio(insights, best_e1rm, units_lb):
         trio.append((str(insights.current_streak), "DAY STREAK"))
     elif hero_label != "WEEK STREAK" and insights.week_streak >= 1:
         trio.append((str(insights.week_streak), "WK STREAK"))
+    elif hero_label != "DAY STREAK" and insights.current_streak >= 1:
+        trio.append((str(insights.current_streak), "DAY STREAK"))
     elif hero_label != "DAY STREAK" and insights.longest_streak >= 1:
         trio.append((str(insights.longest_streak), "BEST STREAK"))
-    if best_e1rm:
+    # Top lift — skip if it's already the PR headline.
+    if best_e1rm and not (pr and best_e1rm[0] == pr[0]):
         val = best_e1rm[1] * 2.2046226 if units_lb else best_e1rm[1]
         trio.append((f"{val:.0f}{'lb' if units_lb else 'kg'}", best_e1rm[0].upper()[:12]))
     return trio[:3]
@@ -99,6 +106,18 @@ def render_card(db: Session) -> bytes:
             best_e1rm = max(prs, key=lambda x: x[1])
     except Exception:
         best_e1rm = None
+        prs = []
+
+    # A fresh PR this week headlines the card (dogfooding ask: "show a specific PR
+    # I hit, not just the streak"). Pick the highest-e1RM lift PR'd this week.
+    lb = (profile.units or "kg") == "lb"
+    pr = None
+    bests_map = {n: e for n, e in (prs or [])}
+    pr_cands = [(n, bests_map[n]) for n in (insights.prs_this_week or []) if n in bests_map]
+    if pr_cands:
+        pname, pe = max(pr_cands, key=lambda x: x[1])
+        pval = pe * 2.2046226 if lb else pe
+        pr = (pname, f"{pval:.0f}{'lb' if lb else 'kg'}")
 
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -112,12 +131,14 @@ def render_card(db: Session) -> bytes:
     d.text((80 + co_w, 70), "GYM", font=_font(64, bold=True), fill=GREEN)
     d.text((84, 150), "AI FITNESS COACH", font=_font(26, bold=True), fill=MUTED)
 
-    # Hero stat — week streak if any, else day streak, else total workouts
-    big, label = _hero(insights)
-
-    hero_font = _font(380, bold=True)
+    # Hero stat — a fresh PR (gold) headlines if present, else streak/total (green)
+    big, label = _hero(insights, pr)
+    hero_fill = GOLD if pr else GREEN
+    # A PR weight ("127kg") is wider than a 1-2 digit streak — size to fit.
+    hero_size = 300 if pr else 380
+    hero_font = _font(hero_size, bold=True)
     hw = d.textlength(big, font=hero_font)
-    d.text(((W - hw) / 2, 300), big, font=hero_font, fill=GREEN)
+    d.text(((W - hw) / 2, 300 + (40 if pr else 0)), big, font=hero_font, fill=hero_fill)
     _center(d, 730, label, _font(60, bold=True), TEXT)
 
     # Identity line
@@ -136,8 +157,8 @@ def render_card(db: Session) -> bytes:
         _font(30), MUTED,
     )
 
-    # Stat trio — distinct from the hero (never shows the same streak twice)
-    stats = _stat_trio(insights, best_e1rm, (profile.units or "kg") == "lb")
+    # Stat trio — distinct from the hero (never shows the same streak/PR twice)
+    stats = _stat_trio(insights, best_e1rm, lb, pr)
     seg = W / len(stats) if stats else W
     for i, (val, lab) in enumerate(stats):
         cx = seg * i + seg / 2

@@ -389,6 +389,18 @@ class TestCoach:
             assert hero_label not in labels
             assert len(labels) == len(set(labels))  # no internal dupes either
 
+    def test_share_card_headlines_a_fresh_pr(self):
+        from types import SimpleNamespace
+
+        from app.services.share_card import _hero, _stat_trio
+        ins = SimpleNamespace(week_streak=2, current_streak=3, longest_streak=5, total_workouts=20)
+        pr = ("deadlift", "140kg")
+        big, label = _hero(ins, pr)
+        assert big == "140kg" and "DEADLIFT" in label and "PR" in label
+        # The PR'd lift isn't repeated as the "top lift" in the trio.
+        labels = [lab for _, lab in _stat_trio(ins, ("deadlift", 140.0), False, pr)]
+        assert "DEADLIFT" not in labels and label not in labels
+
     def test_bodyweight_log_and_list(self, client):
         assert client.post("/api/body", json={"weight_kg": 80.5}).status_code == 200
         data = client.get("/api/body").json()
