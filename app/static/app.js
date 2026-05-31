@@ -575,11 +575,11 @@ function goalProgress(title, bests) {
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals, routines, bests;
+  let plan, insights, achievements, goals, routines, bests, recentWorkouts;
   try {
-    [plan, insights, achievements, goals, routines, bests] = await Promise.all([
+    [plan, insights, achievements, goals, routines, bests, recentWorkouts] = await Promise.all([
       api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
-      api("/exercises/bests"),
+      api("/exercises/bests"), api("/workouts"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -624,6 +624,20 @@ async function renderToday() {
     }
   } else if (plan.already_trained) {
     html += `<div class="banner">✅ Today's session is logged. Recover well!</div>`;
+    const last = (recentWorkouts || [])[0];
+    if (last) {
+      const exs = recentWorkouts.filter((w) => w.date === last.date).flatMap((w) => w.exercises || []);
+      if (exs.length) {
+        html += `<div class="section-title">Today's Session ✅</div>`;
+        exs.forEach((e) => {
+          const g = hasGuide(e.name);
+          html += `<div class="plan-item ${g ? "tappable" : ""}" ${g ? `data-guide="${esc(e.name)}"` : ""}>
+            <div class="plan-name">${esc(e.name)}${g ? ' <span class="guide-ico">▶</span>' : ""}</div>
+            <div class="plan-scheme">${e.sets}×${e.reps}${e.weight ? " · " + fmtWeight(e.weight) : ""}</div>
+          </div>`;
+        });
+      }
+    }
     html += recoveryCard();
   } else {
     html += `<div class="banner">🧘 Rest day — recovery is when muscle is built. Back tomorrow!</div>`;
