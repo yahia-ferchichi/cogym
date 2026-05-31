@@ -1130,7 +1130,11 @@ async function loadRecent() {
       byDate[w.date].push(...(w.exercises || []));
       ids[w.date].push(w.id);
     });
-    $("#recent").innerHTML = order.slice(0, 10).map((date) => {
+    const last = workouts[0];
+    const repeatBtn = (last && (last.exercises || []).length)
+      ? `<button class="btn btn-ghost btn-sm" id="repeat-last" style="margin-bottom:12px">🔁 Repeat last workout</button>`
+      : "";
+    $("#recent").innerHTML = repeatBtn + order.slice(0, 10).map((date) => {
       const ex = byDate[date].map((e) => {
         const g = hasGuide(e.name);
         return `<div class="plan-item ${g ? "tappable" : ""}" style="border-left-color:var(--blue)" ${g ? `data-guide="${esc(e.name)}"` : ""}>
@@ -1146,6 +1150,11 @@ async function loadRecent() {
         </div>${ex || '<p class="muted">No exercises</p>'}</div>`;
     }).join("");
     bindGuides($("#recent"));
+    const rb = $("#repeat-last");
+    if (rb) rb.onclick = () => openSession(
+      (last.exercises || []).map((e) => ({ name: e.name, sets: e.sets, reps: e.reps, target_weight: e.weight })),
+      "Repeat last",
+    );
     $("#recent").querySelectorAll(".wk-del").forEach((btn) => {
       btn.onclick = async () => {
         if (!confirm(`Delete the workout from ${btn.dataset.date}? This can't be undone.`)) return;
