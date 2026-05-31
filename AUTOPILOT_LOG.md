@@ -43,6 +43,13 @@ hardened and polished cycle-by-cycle.
   toward the bodyweight goals CoGym pushes is finally visible.
 - Forgiving **week streak** (rest-day safe), identity "votes", **15 achievements**,
   **goals with live progress bars** (e.g. Deadlift 93/100 kg), shareable progress card.
+- **Goal-hit celebration**: a measurable goal reaching 100% turns gold ("🎉 Goal
+  smashed — tap ✅ to log it!") with a one-time toast — the moment is no longer silent.
+- **Rest-day autonomy**: a fatigued day recommends rest but offers a one-tap
+  *lighter* session for anyone who feels good — recommendation, not a lock.
+- **Plateau detection**: flags a still-trained lift with no new e1RM best in 3
+  sessions and the plan deloads that lift to break the stall.
+- Weekly goal shown as glanceable session dots (●●○); on-brand green sliders.
 
 **Platform**
 - Installable **PWA** (served by FastAPI, offline shell + Explore precache),
