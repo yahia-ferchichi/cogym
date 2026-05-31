@@ -1525,7 +1525,16 @@ async function renderProgress() {
         if (!metrics.length) { $("#ex-chart").innerHTML = `<p class="muted">No data.</p>`; return; }
         const e1 = metrics.map((m) => m.estimated_1rm || 0);
         const best = Math.max(...e1);
-        $("#ex-chart").innerHTML = `<div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Est. 1RM</span><span style="color:var(--green)">Best ${fmtWeight(best)}</span></div>${sparkline(e1)}`;
+        if (best > 0) {
+          $("#ex-chart").innerHTML = `<div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Est. 1RM</span><span style="color:var(--green)">Best ${fmtWeight(best)}</span></div>${sparkline(e1)}`;
+        } else {
+          // Bodyweight move (no external load) → e1RM is 0, so show a rep PR instead
+          // of a meaningless "Best 0 kg" with a flat-zero chart.
+          const bs = await api("/exercises/best-set/" + encodeURIComponent(sel.value));
+          $("#ex-chart").innerHTML = bs && bs.reps
+            ? `<div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Best set</span><span style="color:var(--green)">${bs.reps} reps${bs.weight ? " · " + fmtWeight(bs.weight) : ""}</span></div>`
+            : `<p class="muted">Logged ${metrics.length} session(s) — bodyweight move, no load to chart.</p>`;
+        }
       } catch (e) { $("#ex-chart").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
     };
     sel.onchange = loadEx;
