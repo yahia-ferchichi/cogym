@@ -36,7 +36,14 @@ from app.schemas.workout import (
     WorkoutLogRequest,
     WorkoutResponse,
 )
-from app.services import achievements, analytics, coach_service, profile_service, share_card
+from app.services import (
+    achievements,
+    analytics,
+    coach_service,
+    exercise_library,
+    profile_service,
+    share_card,
+)
 from app.services.llm_service import chat_with_context, parse_workout, suggest_workout
 from app.services.metrics_engine import compute_and_store_metrics
 
@@ -267,6 +274,14 @@ def get_metrics(exercise_name: str, db: DB):
 def list_exercise_names(db: DB):
     stmt = select(Exercise.name).distinct().order_by(Exercise.name)
     return db.execute(stmt).scalars().all()
+
+
+@router.get("/exercises/alternatives/{name}")
+def exercise_alternatives(name: str, db: DB):
+    """Same-muscle swap candidates for a lift, filtered to the user's equipment."""
+    profile = profile_service.get_or_create(db)
+    eq = profile_service.equipment_list(profile)
+    return {"alternatives": exercise_library.alternatives_for(name, eq)}
 
 
 @router.get("/exercises/bests")

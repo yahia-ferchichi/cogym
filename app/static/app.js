@@ -250,6 +250,42 @@ function openPlateCalc(total) {
   el.onclick = (ev) => { if (ev.target === el) close(); };
 }
 
+// Swap an exercise for a same-muscle alternative (autonomy + "no free rack").
+async function openSwap(i) {
+  const ex = App.state.session[i];
+  if (!ex) return;
+  const el = document.createElement("div");
+  el.className = "modal-overlay";
+  el.innerHTML = `<div class="modal">
+      <button class="modal-close">✕</button>
+      <h3 class="guide-title" style="text-transform:none">⇄ Swap ${esc(ex.name)}</h3>
+      <p class="muted" style="font-size:.82rem;margin:2px 0 10px">Same muscles, your equipment. Tap one to substitute.</p>
+      <div id="swap-list" class="muted" style="font-size:.85rem">Finding alternatives…</div>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector(".modal-close").onclick = close;
+  el.onclick = (ev) => { if (ev.target === el) close(); };
+  try {
+    const res = await api("/exercises/alternatives/" + encodeURIComponent((ex.name || "").toLowerCase()));
+    const alts = (res && res.alternatives) || [];
+    const host = el.querySelector("#swap-list");
+    if (!alts.length) { host.textContent = "No close alternatives for your equipment."; return; }
+    host.classList.remove("muted");
+    host.innerHTML = alts.map((n) => `<button class="btn btn-ghost btn-sm swap-pick" data-n="${esc(n)}" style="text-align:left">${esc(n)}</button>`).join("");
+    host.querySelectorAll(".swap-pick").forEach((b) => {
+      b.onclick = () => {
+        App.state.session[i].name = b.dataset.n;
+        App.state.session[i].hold = HOLD_MOVES.has(b.dataset.n);
+        close();
+        renderSessRows();
+        loadLastPerf();  // refresh last-time hints for the new lift
+        toast(`Swapped to ${b.dataset.n}`);
+      };
+    });
+  } catch (e) { el.querySelector("#swap-list").textContent = e.message; }
+}
+
 // --- Warm-up ramp (advisory; doesn't pollute working-set metrics) ---
 function roundTo(x, step) { return Math.round(x / step) * step; }
 
@@ -1133,6 +1169,7 @@ function renderSessRows() {
         <input class="s-name" data-i="${i}" value="${esc(x.name)}" title="${esc(x.name)}" placeholder="exercise name" />
         <div class="sess-btns">
           <button class="s-guide" data-i="${i}" title="How to" aria-label="How to">▶</button>
+          <button class="s-swap" data-i="${i}" title="Swap exercise" aria-label="Swap for a similar exercise">⇄</button>
           ${hold ? "" : `<button class="s-wt" data-i="${i}" title="Plate math" aria-label="Plate math">🏋️</button>`}
           <button class="s-del" data-i="${i}" title="Remove" aria-label="Remove exercise">✕</button>
         </div>
@@ -1160,6 +1197,9 @@ function renderSessRows() {
   });
   box.querySelectorAll(".s-guide").forEach((btn) => {
     btn.onclick = () => openGuide(App.state.session[+btn.dataset.i].name);
+  });
+  box.querySelectorAll(".s-swap").forEach((btn) => {
+    btn.onclick = () => openSwap(+btn.dataset.i);
   });
   box.querySelectorAll(".s-wt").forEach((btn) => {
     btn.onclick = () => {

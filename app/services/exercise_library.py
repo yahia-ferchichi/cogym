@@ -119,6 +119,25 @@ def is_hold(name: str) -> bool:
     return name.strip().lower() in _HOLD_INDEX
 
 
+def alternatives_for(name: str, equipment: list[str], limit: int = 4) -> list[str]:
+    """Swap candidates: other available exercises that train the same primary
+    muscle(s) — so a user can substitute a lift they can't or don't want to do.
+    Ranked by muscle overlap, then matching compound/accessory role."""
+    target = next((e for e in _LIB if e.name == name.strip().lower()), None)
+    if target is None:
+        return []
+    tmuscles = set(target.muscles)
+    scored = []
+    for e in available_exercises(equipment):
+        if e.name == target.name:
+            continue
+        overlap = len(set(e.muscles) & tmuscles)
+        if overlap:
+            scored.append((-overlap, e.compound != target.compound, e.name))
+    scored.sort()  # most overlap first, same role first, then name
+    return [n for *_, n in scored[:limit]]
+
+
 def available_exercises(equipment: list[str]) -> list[Ex]:
     """Exercises the user can perform with their selected equipment.
 

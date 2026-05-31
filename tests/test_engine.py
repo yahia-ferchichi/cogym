@@ -262,6 +262,19 @@ class TestExerciseLibrary:
         assert exercise_library.is_hold("PLANK") is True  # case-insensitive
         assert exercise_library.is_hold("squat") is False
 
+    def test_alternatives_share_muscles_and_respect_equipment(self):
+        # Bench press (chest) → other chest moves, excluding itself, gear-filtered.
+        alts = exercise_library.alternatives_for("bench press", ["barbell", "dumbbell", "machine", "bodyweight"])
+        assert "bench press" not in alts
+        assert any(a in alts for a in ("incline dumbbell press", "push ups"))
+        # Bodyweight-only: no barbell lifts surface as alternatives.
+        bw = exercise_library.alternatives_for("bench press", ["bodyweight"])
+        for a in bw:
+            assert exercise_library.muscles_for(a)  # known
+        assert "barbell row" not in bw
+        # Unknown lift → no suggestions, never raises.
+        assert exercise_library.alternatives_for("kipping muscle-up", ["barbell"]) == []
+
 
 class TestPlanPrescription:
     def test_holds_are_timed_and_bodyweight_cue_is_not_pick_a_weight(self, db_session):
