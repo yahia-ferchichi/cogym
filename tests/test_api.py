@@ -109,6 +109,22 @@ class TestLogWorkout:
         resp = client.post("/api/workouts", json={"text": "whatever"})
         assert resp.status_code == 502
 
+    @patch("app.api.routes.parse_workout")
+    def test_parse_only_does_not_save(self, mock_parse, client):
+        # /workouts/parse returns structured exercises for review WITHOUT persisting.
+        mock_parse.return_value = WorkoutCreate(
+            date=date(2025, 1, 15),
+            exercises=[ExerciseBase(name="bench press", sets=4, reps=8, weight=70.0)],
+        )
+        resp = client.post("/api/workouts/parse", json={"text": "bench 4x8 70kg"})
+        assert resp.status_code == 200
+        assert resp.json()["exercises"][0]["name"] == "bench press"
+        assert client.get("/api/workouts").json() == []  # nothing saved
+
+    @patch("app.api.routes.parse_workout", side_effect=Exception("LLM down"))
+    def test_parse_only_llm_failure_returns_502(self, mock_parse, client):
+        assert client.post("/api/workouts/parse", json={"text": "x"}).status_code == 502
+
 
 class TestAddExerciseToWorkout:
     def test_add(self, client, db_session):

@@ -33,6 +33,7 @@ from app.schemas.workout import (
     SuggestionResponse,
     TodayPlan,
     VolumeLandmarks,
+    WorkoutCreate,
     WorkoutLogRequest,
     WorkoutResponse,
 )
@@ -99,6 +100,21 @@ def log_workout(req: WorkoutLogRequest, db: DB):
     _unlock_achievements(db)
     db.refresh(workout)
     return workout
+
+
+@router.post("/workouts/parse", response_model=WorkoutCreate)
+def parse_only(req: WorkoutLogRequest, db: DB):
+    """Parse free-text into structured exercises WITHOUT saving, so the user can
+    review/fix the AI's interpretation before committing (no silent bad data)."""
+    try:
+        return parse_workout(req.text)
+    except json.JSONDecodeError as err:
+        raise HTTPException(status_code=422, detail="LLM returned invalid JSON. Try rephrasing.") from err
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=f"LLM output failed validation: {e.error_count()} errors") from e
+    except Exception as e:
+        logger.exception("LLM parsing failed")
+        raise HTTPException(status_code=502, detail=f"LLM service error: {e}") from e
 
 
 def _unlock_achievements(db: Session) -> None:

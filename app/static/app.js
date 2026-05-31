@@ -1286,10 +1286,14 @@ async function renderLog() {
     const btn = $("#log-btn");
     btn.disabled = true; btn.textContent = "Parsing with AI…";
     try {
-      const w = await api("/workouts", "POST", { text });
-      toast(`Logged for ${w.date}! 💪`);
-      $("#log-text").value = "";
-      loadRecent();
+      // Parse to structured exercises, then drop into the review editor so the
+      // user can fix the AI's read before it's saved — no silent bad data.
+      const parsed = await api("/workouts/parse", "POST", { text });
+      const exs = (parsed.exercises || []).map((e) => ({
+        name: e.name, sets: e.sets, reps: e.reps, target_weight: e.weight,
+      }));
+      if (!exs.length) { toast("Couldn't read any exercises — try rephrasing."); }
+      else { openSession(exs, "your note"); return; }  // editor handles the save ("Review: your note")
     } catch (e) { toast(e.message); }
     btn.disabled = false; btn.textContent = "Log it";
   };

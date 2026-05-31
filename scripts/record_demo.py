@@ -209,11 +209,16 @@ def main():
             print("explore guide skipped:", e)
         beat(600)
 
-        # --- Log tab + natural-language workout ---
+        # --- Log tab + natural-language workout (parse → review → confirm) ---
         tap('.nav-btn[data-view="log"]', settle=1400)
         type_into("#log-text", "Bench press 4x8 at 70kg RPE 8, pull ups 3x10")
-        tap("#log-btn", settle=6000)  # LLM parse; allow time
-        beat(2000)
+        tap("#log-btn", settle=6000)  # LLM parse → opens the review editor
+        beat(1500)
+        try:  # confirm the parsed session in the editor
+            tap("#sess-log", settle=2600)
+        except Exception as e:  # noqa: BLE001
+            print("nl-log confirm skipped:", e)
+        beat(1500)
 
         # --- Coach chat ---
         tap('.nav-btn[data-view="coach"]', settle=1200)
