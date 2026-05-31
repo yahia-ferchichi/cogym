@@ -135,3 +135,32 @@ class TestExerciseLibrary:
             "pull", ["barbell", "bodyweight"], "beginner", prioritize={"pullups"}
         )
         assert "pullups" in {e.name for e in picks}
+
+    def test_rotation_varies_selection(self):
+        eq = ["barbell", "dumbbell", "machine"]
+        a = [e.name for e in exercise_library.pick_exercises("push", eq, "intermediate", rotation=0)]
+        b = [e.name for e in exercise_library.pick_exercises("push", eq, "intermediate", rotation=1)]
+        assert a != b  # consecutive same-day sessions are not identical
+
+    def test_goal_focus_mapping(self):
+        focus = exercise_library.goal_focus_exercises(["First muscle-up", "L-sit hold"])
+        assert "pullups" in focus and "tricep dips" in focus
+        assert "hanging leg raise" in focus
+
+    def test_plan_biases_toward_goal(self, db_session):
+        # A pull-up goal should surface pullups on a pull day even before any history.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(
+            db_session, p, {"preferred_style": "push_pull_legs", "equipment": ["barbell", "machine"]}
+        )
+        from app.db.models import Goal
+        db_session.add(Goal(title="First pull-up", kind="skill"))
+        db_session.commit()
+        # ensure today is a pull day: infer_last_bucket has no data -> first in cycle = push,
+        # so log a push session yesterday to rotate today to pull.
+        from datetime import timedelta
+        _workout(db_session, date.today() - timedelta(days=1), "bench press", [(8, 60)])
+        plan = coach_service.get_today_plan(db_session)
+        names = {e.name for e in plan.exercises}
+        assert plan.focus in ("Pull",)
+        assert "pullups" in names

@@ -138,6 +138,13 @@ def logged_exercise_names(db: Session) -> set[str]:
     return {r.strip().lower() for r in rows}
 
 
+def active_goal_titles(db: Session) -> list[str]:
+    """Titles of goals not yet achieved — used to bias the daily plan."""
+    from app.db.models import Goal
+
+    return list(db.execute(select(Goal.title).where(Goal.done.is_(False))).scalars().all())
+
+
 def trained_today(db: Session, today: date | None = None) -> bool:
     today = today or date.today()
     return db.execute(select(Workout.id).where(Workout.date == today)).first() is not None

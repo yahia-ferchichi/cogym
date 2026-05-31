@@ -127,25 +127,34 @@ def session_size(experience: str) -> int:
     return _SESSION_SIZE.get(experience, 4)
 
 
+def _order(items: list[Ex], prioritize: set[str], rotation: int) -> list[Ex]:
+    """Prioritized items first (continuity); rotate the rest for session variety."""
+    pri = [e for e in items if e.name in prioritize]
+    rest = [e for e in items if e.name not in prioritize]
+    if rest and rotation:
+        r = rotation % len(rest)
+        rest = rest[r:] + rest[:r]
+    return pri + rest
+
+
 def pick_exercises(
     bucket: str,
     equipment: list[str],
     experience: str,
     prioritize: set[str] | None = None,
+    rotation: int = 0,
 ) -> list[Ex]:
     """Pick a balanced session for a bucket: compounds first, then accessories.
 
-    Exercises the user already trains (`prioritize`) are surfaced first within
-    their group, so the plan feels continuous and progression stays visible.
+    `prioritize` (exercises you already train + goal-relevant lifts) is surfaced
+    first within each group for continuity & goal focus; `rotation` rotates the
+    remaining picks so consecutive same-day sessions aren't identical.
     """
     prioritize = prioritize or set()
 
-    def _rank(e: Ex) -> int:
-        return 0 if e.name in prioritize else 1
-
     pool = [e for e in available_exercises(equipment) if bucket in e.buckets]
-    compounds = sorted([e for e in pool if e.compound], key=_rank)
-    accessories = sorted([e for e in pool if not e.compound], key=_rank)
+    compounds = _order([e for e in pool if e.compound], prioritize, rotation)
+    accessories = _order([e for e in pool if not e.compound], prioritize, rotation)
 
     size = session_size(experience)
     n_compound = min(len(compounds), max(2, size - 2))
@@ -160,3 +169,29 @@ def pick_exercises(
             if len(chosen) >= size:
                 break
     return chosen
+
+
+# Goal keyword -> library exercises that build toward it (deterministic goal focus).
+GOAL_FOCUS = {
+    "pull-up": ["pullups", "lat pulldown"], "pull up": ["pullups", "lat pulldown"],
+    "pullup": ["pullups", "lat pulldown"], "chin-up": ["pullups"], "chin up": ["pullups"],
+    "muscle-up": ["pullups", "tricep dips"], "muscle up": ["pullups", "tricep dips"],
+    "muscleup": ["pullups", "tricep dips"], "dip": ["tricep dips"],
+    "l-sit": ["hanging leg raise", "plank"], "l sit": ["hanging leg raise", "plank"],
+    "handstand": ["overhead press", "push ups"], "pistol": ["bodyweight squat", "goblet squat", "walking lunge"],
+    "front lever": ["pullups", "barbell row"], "planche": ["push ups", "tricep dips"],
+    "abs": ["plank", "hanging leg raise"], "core": ["plank", "hanging leg raise"],
+    "bench": ["bench press", "incline dumbbell press"], "squat": ["squat", "front squat"],
+    "deadlift": ["deadlift", "romanian deadlift"],
+}
+
+
+def goal_focus_exercises(titles: list[str]) -> set[str]:
+    """Exercise names that move the user toward their active goals."""
+    out: set[str] = set()
+    for t in titles:
+        tl = (t or "").lower()
+        for kw, exs in GOAL_FOCUS.items():
+            if kw in tl:
+                out.update(exs)
+    return out

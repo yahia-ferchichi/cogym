@@ -125,8 +125,10 @@ def get_today_plan(db: Session) -> TodayPlan:
     bucket = _next_bucket(db, profile.preferred_style)
     label = _BUCKET_LABELS.get(bucket, "Full Body")
     known = analytics.logged_exercise_names(db)
+    goal_focus = exercise_library.goal_focus_exercises(analytics.active_goal_titles(db))
+    rotation = analytics.total_workouts(db)  # advances each session → varied selection
     chosen = exercise_library.pick_exercises(
-        bucket, equipment, profile.experience_level, prioritize=known
+        bucket, equipment, profile.experience_level, prioritize=known | goal_focus, rotation=rotation
     )
     c_sets, c_reps, a_sets, a_reps = exercise_library.scheme_for(profile.goal)
     fatigued = readiness == "fatigued"
