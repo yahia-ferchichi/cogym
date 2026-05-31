@@ -220,6 +220,13 @@ class TestCoach:
         assert client.delete(f"/api/goals/{g['id']}").status_code == 200
         assert len(client.get("/api/goals").json()) == 1
 
+    def test_coach_state_in_chat_context(self, db_session):
+        from app.services.llm_service import _coach_state
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        state = _coach_state(db_session)
+        assert "sessions this week" in state.lower()
+
     def test_goals_feed_ai_context(self, db_session):
         from app.db.models import Goal
         from app.services import profile_service

@@ -196,6 +196,27 @@ Respond naturally — do NOT return JSON.
 """
 
 
+def _coach_state(db: Session) -> str:
+    """One-line snapshot of the user's current state so the chat coach is situationally aware."""
+    try:
+        from app.services import coach_service
+
+        ins = coach_service.get_insights(db)
+        parts = []
+        if ins.week_streak:
+            parts.append(f"{ins.week_streak}-week streak")
+        parts.append(f"{ins.week_sessions}/{ins.weekly_goal} sessions this week")
+        if ins.current_streak:
+            parts.append(f"{ins.current_streak}-day streak")
+        if ins.deload_suggested:
+            parts.append("a deload week is recommended (5+ hard weeks in a row)")
+        if ins.prs_this_week:
+            parts.append("new PRs this week: " + ", ".join(ins.prs_this_week[:3]))
+        return ("Current training state: " + "; ".join(parts) + ".") if parts else ""
+    except Exception:
+        return ""
+
+
 def _build_chat_context(db: Session) -> str:
     """Build a concise workout context summary for the chat."""
     stmt = select(Workout).order_by(Workout.date.desc()).limit(5)
@@ -232,7 +253,7 @@ def chat_with_context(message: str, history: list[dict], db: Session) -> ChatRes
 
     logger = logging.getLogger(__name__)
 
-    context = f"{_profile_summary(db)}\n\n{_build_chat_context(db)}"
+    context = f"{_profile_summary(db)}\n{_coach_state(db)}\n\n{_build_chat_context(db)}"
     system_prompt = CHAT_SYSTEM_PROMPT.format(context=context)
 
     messages = [{"role": "system", "content": system_prompt}]
