@@ -121,11 +121,19 @@ function openGuide(name) {
       const m = await api("/metrics/" + encodeURIComponent((name || "").toLowerCase()));
       const e1 = (m || []).map((r) => r.estimated_1rm || 0).filter(Boolean);
       const host = el.querySelector("#guide-hist");
-      if (host && e1.length) {
+      if (!host) return;
+      if (e1.length) {
         const best = Math.max(...e1);
         host.innerHTML = `<div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:14px 0 2px">YOUR PROGRESS</div>
           <div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Best est. 1RM</span><span style="color:var(--green)">${fmtWeight(best)}</span></div>
           ${e1.length > 1 ? sparkline(e1) : ""}`;
+      } else {
+        // Bodyweight move (no external load) → show a rep PR so calisthenics progress is visible.
+        const bs = await api("/exercises/best-set/" + encodeURIComponent((name || "").toLowerCase()));
+        if (bs && bs.reps) {
+          host.innerHTML = `<div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:14px 0 2px">YOUR PROGRESS</div>
+            <div style="display:flex;justify-content:space-between;font-size:.85rem"><span class="muted">Best set</span><span style="color:var(--green)">${bs.reps} reps${bs.weight ? " · " + fmtWeight(bs.weight) : ""}</span></div>`;
+        }
       }
     } catch (e) { /* history is best-effort */ }
   })();

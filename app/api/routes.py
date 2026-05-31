@@ -271,6 +271,28 @@ def exercise_bests(db: DB):
     return {name: round(e1rm, 1) for name, e1rm in rows if e1rm}
 
 
+@router.get("/exercises/best-set/{exercise_name}")
+def best_set(exercise_name: str, db: DB):
+    """Best logged set for an exercise — heaviest, then most reps. Powers rep-PRs
+    for bodyweight moves (where e1RM is 0 and otherwise invisible)."""
+    from sqlalchemy import func
+
+    name = exercise_name.lower()
+    rows = db.execute(
+        select(ExerciseSet.reps, ExerciseSet.weight)
+        .join(Exercise, ExerciseSet.exercise_id == Exercise.id)
+        .where(func.lower(Exercise.name) == name)
+    ).all()
+    if not rows:
+        rows = db.execute(
+            select(Exercise.reps, Exercise.weight).where(func.lower(Exercise.name) == name)
+        ).all()
+    if not rows:
+        return None
+    best = max(rows, key=lambda r: (r[1], r[0]))  # (weight, reps)
+    return {"reps": int(best[0]), "weight": float(best[1])}
+
+
 @router.post("/exercises/last")
 def last_performance(payload: dict, db: DB):
     """Most recent logged set per exercise name — powers 'last time' hints in the editor."""

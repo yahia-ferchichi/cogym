@@ -384,6 +384,15 @@ class TestCoach:
         assert any("bench press" in row for row in lines[1:])
         assert len([r for r in lines[1:] if "bench press" in r]) == 2  # one row per set
 
+    def test_best_set_reps_for_bodyweight(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "pullups", "sets": [{"reps": 8, "weight": 0}, {"reps": 12, "weight": 0}, {"reps": 6, "weight": 0}]},
+        ]})
+        bs = client.get("/api/exercises/best-set/pullups").json()
+        assert bs["reps"] == 12 and bs["weight"] == 0  # best set = most reps for bodyweight
+        assert client.get("/api/exercises/best-set/unknownlift").json() is None
+
     def test_exercise_bests_endpoint(self, client):
         client.post("/api/profile/onboard", json={})
         client.post("/api/coach/log-detailed", json={"exercises": [
