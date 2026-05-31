@@ -71,6 +71,21 @@ class TestWeekStreak:
         ws = analytics.week_streak(db_session, 1, today)
         assert ws["week_streak"] == 1
 
+    def test_longest_week_streak(self, db_session):
+        today = date.today()
+        for wk in range(3):  # this week + previous two, each meeting goal=1
+            base = today - timedelta(days=7 * wk)
+            monday = base - timedelta(days=base.weekday())
+            _workout(db_session, monday + timedelta(days=1), "squat", [(5, 100)])
+        assert analytics.longest_week_streak(db_session, 1, today) >= 3
+
+    def test_days_trained_before_today_excludes_today(self, db_session):
+        today = date.today()
+        _workout(db_session, today, "squat", [(5, 100)])           # today — must not count
+        _workout(db_session, today - timedelta(days=1), "bench press", [(5, 60)])
+        _workout(db_session, today - timedelta(days=2), "deadlift", [(5, 120)])
+        assert analytics.days_trained_before_today(db_session, lookback=3, today=today) == 2
+
 
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):
