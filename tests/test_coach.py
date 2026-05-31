@@ -373,6 +373,22 @@ class TestCoach:
         assert resp.headers["content-type"] == "image/png"
         assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic bytes
 
+    def test_share_card_trio_never_repeats_hero(self):
+        # The supporting stats must not show the same streak as the big hero number.
+        from types import SimpleNamespace
+
+        from app.services.share_card import _hero, _stat_trio
+        cases = [
+            SimpleNamespace(week_streak=2, current_streak=3, longest_streak=5, total_workouts=12),
+            SimpleNamespace(week_streak=0, current_streak=3, longest_streak=3, total_workouts=8),
+            SimpleNamespace(week_streak=0, current_streak=0, longest_streak=0, total_workouts=4),
+        ]
+        for ins in cases:
+            _, hero_label = _hero(ins)
+            labels = [lab for _, lab in _stat_trio(ins, None, False)]
+            assert hero_label not in labels
+            assert len(labels) == len(set(labels))  # no internal dupes either
+
     def test_bodyweight_log_and_list(self, client):
         assert client.post("/api/body", json={"weight_kg": 80.5}).status_code == 200
         data = client.get("/api/body").json()

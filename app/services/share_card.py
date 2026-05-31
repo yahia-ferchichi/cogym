@@ -49,6 +49,35 @@ def _center(draw, y, text, font, fill):
     draw.text(((W - w) / 2, y), text, font=font, fill=fill)
 
 
+def _hero(insights):
+    """Big number: week streak, else day streak, else total workouts."""
+    if insights.week_streak >= 1:
+        return str(insights.week_streak), "WEEK STREAK"
+    if insights.current_streak >= 1:
+        return str(insights.current_streak), "DAY STREAK"
+    return str(insights.total_workouts), "WORKOUTS LOGGED"
+
+
+def _stat_trio(insights, best_e1rm, units_lb):
+    """Up to 3 supporting stats that never repeat the hero metric (no 'DAY STREAK'
+    shown twice). Order: total, the *other* streak, top lift."""
+    _, hero_label = _hero(insights)
+    trio = []
+    if hero_label != "WORKOUTS LOGGED":
+        trio.append((str(insights.total_workouts), "TOTAL"))
+    # A streak that isn't the hero.
+    if hero_label == "WEEK STREAK" and insights.current_streak >= 1:
+        trio.append((str(insights.current_streak), "DAY STREAK"))
+    elif hero_label != "WEEK STREAK" and insights.week_streak >= 1:
+        trio.append((str(insights.week_streak), "WK STREAK"))
+    elif hero_label != "DAY STREAK" and insights.longest_streak >= 1:
+        trio.append((str(insights.longest_streak), "BEST STREAK"))
+    if best_e1rm:
+        val = best_e1rm[1] * 2.2046226 if units_lb else best_e1rm[1]
+        trio.append((f"{val:.0f}{'lb' if units_lb else 'kg'}", best_e1rm[0].upper()[:12]))
+    return trio[:3]
+
+
 def render_card(db: Session) -> bytes:
     profile = profile_service.get_or_create(db)
     insights = coach_service.get_insights(db)
@@ -83,13 +112,8 @@ def render_card(db: Session) -> bytes:
     d.text((80 + co_w, 70), "GYM", font=_font(64, bold=True), fill=GREEN)
     d.text((84, 150), "AI FITNESS COACH", font=_font(26, bold=True), fill=MUTED)
 
-    # Hero stat — week streak if any, else total workouts
-    if insights.week_streak >= 1:
-        big, label = str(insights.week_streak), "WEEK STREAK"
-    elif insights.current_streak >= 1:
-        big, label = str(insights.current_streak), "DAY STREAK"
-    else:
-        big, label = str(insights.total_workouts), "WORKOUTS LOGGED"
+    # Hero stat — week streak if any, else day streak, else total workouts
+    big, label = _hero(insights)
 
     hero_font = _font(380, bold=True)
     hw = d.textlength(big, font=hero_font)
@@ -112,16 +136,9 @@ def render_card(db: Session) -> bytes:
         _font(30), MUTED,
     )
 
-    # Stat trio
-    stats = [
-        (str(insights.total_workouts), "TOTAL"),
-        (str(insights.current_streak), "DAY STREAK"),
-    ]
-    if best_e1rm:
-        lb = (profile.units or "kg") == "lb"
-        val = best_e1rm[1] * 2.2046226 if lb else best_e1rm[1]
-        stats.append((f"{val:.0f}{'lb' if lb else 'kg'}", best_e1rm[0].upper()[:12]))
-    seg = W / len(stats)
+    # Stat trio — distinct from the hero (never shows the same streak twice)
+    stats = _stat_trio(insights, best_e1rm, (profile.units or "kg") == "lb")
+    seg = W / len(stats) if stats else W
     for i, (val, lab) in enumerate(stats):
         cx = seg * i + seg / 2
         vfont = _font(70, bold=True)
