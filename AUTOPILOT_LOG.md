@@ -17,6 +17,9 @@ hardened and polished cycle-by-cycle.
 **Coaching & home (TODAY)**
 - Profile onboarding; deterministic daily plan (split rotation, readiness, honest
   progressive overload); session summary (sets + est. time).
+- **Credible prescriptions**: isometrics (plank) are programmed as timed holds
+  ("3 × 30s", brace cue), bodyweight moves progress by reps, and only genuinely
+  loaded lifts say "pick a weight" — no more telling you to load a plank.
 - AI coach chat (profile + goals aware), now with markdown replies, quick-prompts,
   and a Clear control.
 - Already-trained state shows what you logged; rest days show a recovery card.
@@ -47,7 +50,7 @@ hardened and polished cycle-by-cycle.
   delete-a-workout, configurable API base, dumbbell logo identity.
 
 **Quality**
-- 125 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
+- 127 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
   `scripts/record_demo.py` records the cursor demo (`demo/cogym_demo.mp4`).
 - Self-caught & fixed bugs: lb/kg shown as kg in 3 places; "deload" message before a
   week started; Explore "0 quads" muscle-name mismatch; QA-harness selector drift.
