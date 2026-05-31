@@ -253,6 +253,10 @@ class TestSeedData:
         workouts_resp = client.get("/api/workouts")
         assert len(workouts_resp.json()) > 0
 
+        # Bodyweight moves must stay weightless (no phantom kg PR).
+        bests = client.get("/api/exercises/bests").json()
+        assert "pullups" not in bests and "tricep dips" not in bests
+
     def test_seed_idempotent(self, client, db_session):
         # First seed
         client.post("/api/seed")

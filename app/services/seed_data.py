@@ -65,9 +65,9 @@ def generate_seed_data(db: Session) -> int:
 
             exercises = []
             for tmpl in exercises_template:
-                weight = tmpl["base_weight"] + (week * 2.5)
-                if weight == 0:
-                    weight = 0.0  # bodyweight exercises
+                # Bodyweight moves (base 0) stay at 0 — they don't gain external load,
+                # so they shouldn't show a misleading kg "1RM" PR.
+                weight = tmpl["base_weight"] + (week * 2.5) if tmpl["base_weight"] > 0 else 0.0
                 rpe = round(random.uniform(7.0, 9.0), 1)
 
                 ex = Exercise(
