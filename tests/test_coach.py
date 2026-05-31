@@ -190,6 +190,21 @@ class TestCoach:
         assert resp.status_code == 200
         assert resp.json()["weekly_goal"] == 3
 
+    def test_logging_twice_same_day_merges_into_one_workout(self, client):
+        # Re-logging (double-tap, or a second session) must not spawn duplicate
+        # workouts that inflate total_workouts and clutter the recent list.
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "bench press", "sets": [{"reps": 8, "weight": 60}]}]})
+        client.post("/api/coach/log-session", json={"exercises": [
+            {"name": "squat", "sets": 3, "reps": 5, "weight": 100}]})
+        today = date.today().isoformat()
+        todays = [w for w in client.get("/api/workouts").json() if w["date"] == today]
+        assert len(todays) == 1  # merged, not duplicated
+        names = {e["name"] for e in todays[0]["exercises"]}
+        assert {"bench press", "squat"} <= names
+        assert client.get("/api/coach/insights").json()["total_workouts"] == 1
+
     def test_today_endpoint(self, client):
         client.post("/api/profile/onboard", json={"preferred_style": "push_pull_legs"})
         resp = client.get("/api/coach/today")

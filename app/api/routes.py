@@ -46,6 +46,19 @@ router = APIRouter(prefix="/api")
 DB = Annotated[Session, Depends(get_db)]
 
 
+def _workout_for_date(db: Session, target: date, raw_input: str) -> Workout:
+    """Reuse the existing workout for a date, or create one. Keeps a training day
+    as a single entry so re-logging (or a second session) doesn't spawn duplicate
+    workouts that inflate total_workouts / clutter the recent list. Matches the
+    accept-plan path, which already merges by date."""
+    existing = db.execute(select(Workout).where(Workout.date == target)).scalars().first()
+    if existing:
+        return existing
+    workout = Workout(date=target, raw_input=raw_input)
+    db.add(workout)
+    return workout
+
+
 @router.post("/workouts", response_model=WorkoutResponse)
 def log_workout(req: WorkoutLogRequest, db: DB):
     try:
@@ -62,7 +75,7 @@ def log_workout(req: WorkoutLogRequest, db: DB):
         logger.exception("LLM parsing failed")
         raise HTTPException(status_code=502, detail=f"LLM service error: {e}") from e
 
-    workout = Workout(date=parsed.date, raw_input=req.text)
+    workout = _workout_for_date(db, parsed.date, req.text)
     for ex_data in parsed.exercises:
         workout.exercises.append(
             Exercise(
@@ -73,8 +86,6 @@ def log_workout(req: WorkoutLogRequest, db: DB):
                 rpe=ex_data.rpe,
             )
         )
-
-    db.add(workout)
     db.flush()
     compute_and_store_metrics(db, workout.exercises, workout.date)
     db.commit()
@@ -471,8 +482,7 @@ def log_session(req: LogSessionRequest, db: DB):
     and RPE adjusted). Creates a workout for the date with the given exercises.
     """
     target = req.entry_date or date.today()
-    workout = Workout(date=target, raw_input="Reviewed session")
-    db.add(workout)
+    workout = _workout_for_date(db, target, "Reviewed session")
     for ex in req.exercises:
         workout.exercises.append(
             Exercise(
@@ -496,8 +506,7 @@ def log_session(req: LogSessionRequest, db: DB):
 def log_detailed(req: LogDetailedRequest, db: DB):
     """Log a session with per-set detail (set 1: 80×8, set 2: 80×7…) — the serious-lifter path."""
     target = req.entry_date or date.today()
-    workout = Workout(date=target, raw_input="Logged session (per-set)")
-    db.add(workout)
+    workout = _workout_for_date(db, target, "Logged session (per-set)")
     for le in req.exercises:
         sets = [s for s in le.sets if s.reps and s.reps > 0]
         if not sets:
