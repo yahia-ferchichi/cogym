@@ -275,8 +275,12 @@ async function openSwap(i) {
     host.innerHTML = alts.map((n) => `<button class="btn btn-ghost btn-sm swap-pick" data-n="${esc(n)}" style="text-align:left">${esc(n)}</button>`).join("");
     host.querySelectorAll(".swap-pick").forEach((b) => {
       b.onclick = () => {
-        App.state.session[i].name = b.dataset.n;
-        App.state.session[i].hold = HOLD_MOVES.has(b.dataset.n);
+        const row = App.state.session[i];
+        row.name = b.dataset.n;
+        row.hold = HOLD_MOVES.has(b.dataset.n);
+        // The old lift's load doesn't carry to a different movement — clear it so a
+        // 60kg bench doesn't become a nonsensical 60kg of push-ups. Reps stay as a target.
+        row.sets.forEach((s) => { s.weight = 0; s.rpe = 0; s.done = false; });
         close();
         renderSessRows();
         loadLastPerf();  // refresh last-time hints for the new lift

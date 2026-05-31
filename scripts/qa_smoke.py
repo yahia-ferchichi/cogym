@@ -56,6 +56,16 @@ def main() -> int:
         safe("plate", lambda: (pg.click('.s-wt[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
         safe("warmup", lambda: (pg.click('.set-warm[data-i="0"]'), pg.wait_for_timeout(500), pg.click(".modal-close")))
         safe("guide-in-editor", lambda: (pg.click('.s-guide[data-i="0"]'), pg.wait_for_timeout(700), pg.click(".modal-close")))
+        # Swap the first exercise for a same-muscle alternative, then confirm the
+        # old lift's load was cleared (regression: a 60kg bench became 60kg push-ups).
+        safe("swap open", lambda: (pg.click('.s-swap[data-i="0"]'), pg.wait_for_timeout(900)))
+        if pg.query_selector(".swap-pick"):
+            safe("swap pick", lambda: (pg.click(".swap-pick >> nth=0"), pg.wait_for_timeout(700)))
+            wt = pg.query_selector('.set-f.wt[data-i="0"][data-j="0"]')
+            if wt and (wt.input_value() or "").strip() not in ("", "0"):
+                errors.append(f"swap: stale weight carried to new lift ({wt.input_value()!r})")
+        elif pg.query_selector(".modal-close"):
+            pg.click(".modal-close")
         safe("rest", lambda: (pg.click('.rest-btns [data-sec="60"]'), pg.wait_for_timeout(500)))
         safe("check set", lambda: (pg.click('.set-done[data-i="0"][data-j="0"]'), pg.wait_for_timeout(600)))
         safe("log", lambda: (pg.click("#sess-log"), pg.wait_for_timeout(2500)))
