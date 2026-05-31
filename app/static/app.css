@@ -189,7 +189,10 @@ textarea { min-height: 90px; resize: vertical; }
 
 /* goals */
 .goals-wrap { display: flex; flex-direction: column; gap: 8px; }
-.goal-chip { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 12px; padding: 11px 13px; }
+.goal-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 12px; padding: 11px 13px; }
+.goal-prog { flex-basis: 100%; display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.goal-prog .track { flex: 1; margin: 0; }
+.goal-prog-label { font-size: .7rem; color: var(--muted); white-space: nowrap; }
 .goal-chip.done { opacity: .55; border-left-color: var(--green); }
 .goal-chip.done .goal-text { text-decoration: line-through; }
 .goal-toggle { cursor: pointer; font-size: 1rem; }

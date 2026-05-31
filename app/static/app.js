@@ -546,12 +546,40 @@ const READY = {
   fatigued: ["#FF6B35", "FATIGUED"], rest: ["#FFD700", "RECOVER"],
 };
 
+// Common lift words -> library exercise key (for goal progress matching).
+const LIFT_ALIASES = {
+  bench: "bench press", squat: "squat", deadlift: "deadlift",
+  overhead: "overhead press", ohp: "overhead press",
+};
+
+// Conservative progress for a measurable strength goal (e.g. "Deadlift 100kg").
+// Returns {pct,bestKg,tgtKg} only when BOTH a weight target and a known lift are clear.
+function goalProgress(title, bests) {
+  if (!bests) return null;
+  const t = (title || "").toLowerCase();
+  if (t.includes("bodyweight") || t.includes("body weight")) return null;  // not a fixed kg target
+  const m = t.match(/(\d+(?:\.\d+)?)\s*(kg|lb)?/);
+  if (!m) return null;
+  let key = null;
+  for (const k of Object.keys(bests)) { if (t.includes(k)) { key = k; break; } }
+  if (!key) for (const w of Object.keys(LIFT_ALIASES)) {
+    if (t.includes(w) && bests[LIFT_ALIASES[w]] != null) { key = LIFT_ALIASES[w]; break; }
+  }
+  if (!key) return null;
+  const num = parseFloat(m[1]);
+  const tgtKg = m[2] === "lb" ? num / KG_TO_LB : (m[2] === "kg" ? num : (units() === "lb" ? num / KG_TO_LB : num));
+  if (tgtKg <= 0) return null;
+  const bestKg = bests[key];
+  return { pct: Math.min(100, Math.round((bestKg / tgtKg) * 100)), bestKg, tgtKg };
+}
+
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals, routines;
+  let plan, insights, achievements, goals, routines, bests;
   try {
-    [plan, insights, achievements, goals, routines] = await Promise.all([
+    [plan, insights, achievements, goals, routines, bests] = await Promise.all([
       api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
+      api("/exercises/bests"),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -614,10 +642,16 @@ async function renderToday() {
   html += `<div class="section-title">🎯 Your Goals <span class="muted" style="font-size:.68rem;font-weight:400">— the coach builds toward these</span></div>`;
   html += `<div class="goals-wrap">`;
   (goals || []).forEach((g) => {
+    const prog = g.done ? null : goalProgress(g.title, bests);
+    const progHtml = prog
+      ? `<div class="goal-prog"><div class="track"><div class="fill" style="width:${prog.pct}%"></div></div>
+         <span class="goal-prog-label">${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%</span></div>`
+      : "";
     html += `<div class="goal-chip ${g.done ? "done" : ""}">
       <span class="goal-toggle" data-id="${g.id}">${g.done ? "✅" : "⭕"}</span>
       <span class="goal-text">${esc(g.title)}</span>
       <span class="goal-del" data-id="${g.id}">✕</span>
+      ${progHtml}
     </div>`;
   });
   if (!(goals || []).length) {
