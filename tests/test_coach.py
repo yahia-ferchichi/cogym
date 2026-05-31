@@ -363,6 +363,20 @@ class TestCoach:
         )
         assert len(resp.json()["exercises"][0]["set_details"]) == 1
 
+    def test_export_csv(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "bench press", "sets": [{"reps": 8, "weight": 80, "rpe": 8}, {"reps": 7, "weight": 80}]},
+        ]})
+        resp = client.get("/api/export.csv")
+        assert resp.status_code == 200
+        assert "text/csv" in resp.headers["content-type"]
+        assert "attachment" in resp.headers.get("content-disposition", "")
+        lines = resp.text.strip().splitlines()
+        assert lines[0] == "date,exercise,sets,set_number,reps,weight_kg,rpe"
+        assert any("bench press" in row for row in lines[1:])
+        assert len([r for r in lines[1:] if "bench press" in r]) == 2  # one row per set
+
     def test_exercise_bests_endpoint(self, client):
         client.post("/api/profile/onboard", json={})
         client.post("/api/coach/log-detailed", json={"exercises": [

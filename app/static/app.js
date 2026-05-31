@@ -366,6 +366,7 @@ function openSettings() {
         </div>
         <div class="muted" style="font-size:.8rem;margin-top:6px">Unlimited AI coaching, adaptive programs & deeper analytics.</div>
       </div>
+      <button class="btn btn-ghost btn-sm" id="set-export" style="margin-top:12px">⬇ Export my data (CSV)</button>
       <div style="height:8px"></div>
     </div>`;
   document.body.appendChild(el);
@@ -396,6 +397,12 @@ function openSettings() {
   el.querySelector("#set-pro").onclick = async () => {
     try { App.state.profile = await api("/profile/premium", "POST", { is_premium: !p.is_premium }); close(); switchView(App.state.view); if (!p.is_premium) toast("Welcome to Pro! (demo)"); }
     catch (e) { toast(e.message); }
+  };
+  el.querySelector("#set-export").onclick = () => {
+    const a = document.createElement("a");
+    a.href = "/api/export.csv"; a.download = "cogym_export.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    toast("Exporting your data ⬇");
   };
 }
 

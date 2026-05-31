@@ -215,6 +215,33 @@ def delete_workout(workout_id: int, db: DB):
     return {"detail": "Workout deleted"}
 
 
+@router.get("/export.csv")
+def export_csv(db: DB):
+    """Export full workout history as CSV (data ownership; read-only)."""
+    import csv
+    import io
+
+    from fastapi.responses import Response
+
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "exercise", "sets", "set_number", "reps", "weight_kg", "rpe"])
+    workouts = db.execute(select(Workout).order_by(Workout.date.asc())).scalars().all()
+    for workout in workouts:
+        for ex in workout.exercises:
+            details = list(ex.set_details or [])
+            if details:
+                for s in details:
+                    w.writerow([workout.date, ex.name, len(details), s.set_number, s.reps, s.weight, s.rpe or ""])
+            else:
+                w.writerow([workout.date, ex.name, ex.sets, "", ex.reps, ex.weight, ex.rpe or ""])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=cogym_export.csv"},
+    )
+
+
 @router.get("/metrics/{exercise_name}", response_model=list[MetricResponse])
 def get_metrics(exercise_name: str, db: DB):
     stmt = (
