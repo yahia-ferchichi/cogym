@@ -1473,12 +1473,24 @@ async function renderCoach() {
   root().querySelectorAll(".chat-prompt").forEach((b) => { b.onclick = () => send(b.textContent); });
 }
 
+// Minimal, XSS-safe markdown for coach replies (escape first, then format).
+function mdLite(text) {
+  let s = esc(text);
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/__([^_\n]+)__/g, "<b>$1</b>");
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  s = s.replace(/^\s*[-•]\s+(.*)$/gm, "• $1");
+  return s.replace(/\n/g, "<br>");
+}
+
 function renderChatMsgs() {
   const box = $("#chat-msgs");
   if (!box) return;
-  box.innerHTML = App.state.chat.map((m) =>
-    `<div class="msg ${m.role}">${m.pending ? '<span class="muted">typing…</span>' : esc(m.content)}</div>`
-  ).join("");
+  box.innerHTML = App.state.chat.map((m) => {
+    const body = m.pending
+      ? '<span class="muted">typing…</span>'
+      : (m.role === "assistant" ? mdLite(m.content) : esc(m.content));
+    return `<div class="msg ${m.role}">${body}</div>`;
+  }).join("");
   box.scrollTop = box.scrollHeight;
 }
 
