@@ -720,10 +720,16 @@ async function renderToday() {
   }
   const wkFlame = insights.week_streak > 0 ? "🔥" : "🌱";
   const volDisp = Math.round(insights.week_volume * (units() === "lb" ? KG_TO_LB : 1));
+  // Weekly goal as session dots (●●○) — glanceable, game-like progress beats a
+  // thin bar; progress visualization is the #1 repeat-usage driver.
+  const dotN = Math.max(0, insights.weekly_goal || 0);
+  const dotsFilled = Math.min(insights.week_sessions, dotN);
+  let goalDots = "";
+  for (let i = 0; i < dotN; i++) goalDots += `<span class="goal-dot ${i < dotsFilled ? "on" : ""}"></span>`;
   html += `<div class="section-title">Your Habit</div>
     <div class="stat-grid">
       <div class="stat"><div class="stat-big">${wkFlame} ${insights.week_streak}</div><div class="stat-label">Week Streak</div><div class="stat-sub">Best ${insights.longest_week_streak} · 🔥${insights.current_streak}d</div></div>
-      <div class="stat"><div class="stat-big">${insights.week_sessions}/${insights.weekly_goal}</div><div class="stat-label">Weekly Goal</div><div class="track"><div class="fill" style="width:${goalPct}%"></div></div></div>
+      <div class="stat"><div class="stat-big">${insights.week_sessions}/${insights.weekly_goal}</div><div class="stat-label">Weekly Goal</div><div class="goal-dots" title="${insights.week_sessions} of ${insights.weekly_goal} sessions this week">${goalDots || `<div class="track"><div class="fill" style="width:${goalPct}%"></div></div>`}</div></div>
       <div class="stat"><div class="stat-big" style="color:${tcolor}">${trend}</div><div class="stat-label">Vol vs Last Wk</div><div class="stat-sub">${volDisp.toLocaleString()} ${units()}</div></div>
     </div>
     <button class="btn btn-ghost btn-sm" id="share-btn" style="margin-top:10px">📤 Share my progress</button>`;
