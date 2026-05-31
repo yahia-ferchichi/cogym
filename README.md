@@ -27,8 +27,16 @@ equipment, split), it greets you each day with a **personalized plan** and a rea
   "Bench press 4x8 at 80kg RPE 8, squats 3x5 at 120kg"
   ```
 
-- **AI coach chat** — personalized with your full profile and recent training.
-- **Progress** — e1RM progression, volume, PR board, muscle distribution, achievement gallery.
+- **Per-set logging in the gym** — review & edit the plan, log set-by-set (reps/weight/RPE), check
+  off a set to auto-start the **rest timer**, **plate calculator**, **warm-up ramp**, live e1RM, and
+  a "🏆 PR!" the instant you beat your best.
+- **Exercise demos** — tap any exercise for an animated GIF, how-to, and your progress.
+- **Explore** — an interactive **anatomical body map**: tap a muscle (rotate front/back), filter by
+  your equipment, and browse matching exercises.
+- **Routines & goals** — save reusable sessions; set goals (muscle-up, L-sit…) that steer the coach.
+- **AI coach chat** — personalized with your full profile, goals, and recent training.
+- **Progress** — Personal Records board, e1RM progression, training-calendar heatmap, weekly
+  volume-per-muscle vs landmarks, bodyweight trend, and an achievement gallery.
 
 Every retention mechanic is grounded in research (self-determination theory, identity-based habits,
 honest streak design, training science) — see **[`RESEARCH.md`](RESEARCH.md)** for the synthesis with
@@ -135,13 +143,20 @@ The API runs at `http://localhost:8000` and the UI at `http://localhost:8501`.
 | `PUT` | `/api/profile` | Update profile fields |
 | `POST` | `/api/profile/onboard` | Complete onboarding (marks profile onboarded) |
 | `GET` | `/api/coach/today` | Personalized daily plan (deterministic) |
-| `GET` | `/api/coach/insights` | Streak, weekly goal, volume trend, PRs, weekly review |
+| `GET` | `/api/coach/insights` | Streak, week-streak, weekly goal, volume trend, PRs, identity, review |
+| `GET` | `/api/coach/volume` | Weekly sets per muscle vs the 10–20-set landmark |
 | `POST` | `/api/coach/accept-plan` | Log today's workout from the coach's plan |
-| `GET` | `/api/achievements` | Unlocked achievements |
-| `GET` | `/api/achievements/all` | All achievements with unlocked flags |
-| `POST` | `/api/body` | Log/upsert today's bodyweight (kg) |
-| `GET` | `/api/body` | Bodyweight history |
-| `GET` | `/api/body/latest` | Most recent bodyweight entry |
+| `POST` | `/api/coach/log-session` | Log a reviewed/edited session (one set spec per exercise) |
+| `POST` | `/api/coach/log-detailed` | Log a session with per-set detail (set-by-set reps/weight/RPE) |
+| `DELETE` | `/api/workouts/{id}` | Delete a workout (and its metrics for that day) |
+| `POST` | `/api/exercises/last` | Last logged set per exercise (for "last time" hints) |
+| `GET` | `/api/exercises/bests` | All-time best e1RM per exercise (PR board/badges) |
+| `GET` | `/api/achievements` / `/all` | Unlocked achievements / all with flags |
+| `GET`·`POST`·`DELETE` | `/api/goals` | Aspirational goals that steer the AI coach |
+| `GET`·`POST`·`DELETE` | `/api/routines` | Save & reuse workout templates |
+| `POST` | `/api/profile/premium` | Toggle Pro (demo) |
+| `GET` | `/api/share/card.png` | Server-rendered shareable progress card |
+| `POST`·`GET` | `/api/body` (+`/latest`) | Log/upsert + read bodyweight |
 
 Interactive docs available at `http://localhost:8000/docs` (Swagger UI).
 

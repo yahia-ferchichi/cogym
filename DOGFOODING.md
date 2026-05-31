@@ -56,7 +56,7 @@ this session._
 | 1 | **Rest timer** between sets — the #1 in-gym miss | ★★★★★ | 🔨 yes |
 | 2 | **"Last time" performance hints** on each row while logging | ★★★★★ | 🔨 yes |
 | 3 | **Loud PR celebration the moment you log** (not just later) | ★★★★☆ | 🔨 yes |
-| 4 | Per-set logging (set-by-set weights/reps) | ★★★★★ | roadmap (bigger) |
+| 4 | Per-set logging (set-by-set weights/reps) | ★★★★★ | 🔨 shipped (+ plate calc, warm-up, auto-rest, live PR) |
 | 5 | Push/email reminders timed to my training days | ★★★★☆ | roadmap (needs hosting) |
 | 6 | One-tap "swap this exercise" for a similar movement | ★★★☆☆ | roadmap |
 | 7 | Plate-math helper | ★★☆☆☆ | roadmap |
