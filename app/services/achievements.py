@@ -69,8 +69,17 @@ def _earned(db: Session, key: str, profile: UserProfile) -> bool:
 
         return db.execute(select(func.count(Routine.id))).scalar() > 0
     if key == "first_pr":
-        # A PR exists once any exercise has been logged with measurable load.
-        return bool(analytics.prs_in_week(db)) or total >= 2
+        # Honest: a PR requires a *measurable* lift (e1RM > 0). The old `total >= 2`
+        # fallback handed out "New PR!" for merely logging twice — even to a
+        # bodyweight-only user who'd set no measurable record.
+        from app.db.models import ComputedMetric
+
+        return (
+            db.execute(
+                select(func.count(ComputedMetric.id)).where(ComputedMetric.estimated_1rm > 0)
+            ).scalar()
+            or 0
+        ) > 0
     return False
 
 

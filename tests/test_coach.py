@@ -137,6 +137,20 @@ class TestAchievements:
         db_session.commit()
         assert all(a.key != "first_workout" for a in second)
 
+    def test_first_pr_requires_a_measurable_lift(self, db_session):
+        p = profile_service.get_or_create(db_session)
+        # Bodyweight-only sessions set no measurable (e1RM) PR → "New PR!" stays locked.
+        _add_workout(db_session, date.today() - timedelta(days=2), [("pullups", 3, 8, 0, 7)])
+        _add_workout(db_session, date.today() - timedelta(days=1), [("pullups", 3, 9, 0, 7)])
+        achievements.check_achievements(db_session, p)
+        db_session.commit()
+        assert "first_pr" not in achievements.unlocked_keys(db_session)
+        # A weighted lift records a real e1RM → unlocks.
+        _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
+        achievements.check_achievements(db_session, p)
+        db_session.commit()
+        assert "first_pr" in achievements.unlocked_keys(db_session)
+
     def test_all_definitions_endpoint(self, client):
         resp = client.get("/api/achievements/all")
         assert resp.status_code == 200
