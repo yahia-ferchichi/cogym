@@ -1736,7 +1736,12 @@ async function renderCoach() {
       App.state.chat.push({ role: "assistant", content: reply });
     } catch (e) {
       App.state.chat = App.state.chat.filter((m) => !m.pending);
-      App.state.chat.push({ role: "assistant", content: "Couldn't reach the coach: " + e.message });
+      // Don't leak raw 502/exception text into the chat — show a calm, on-brand
+      // fallback and remind them the deterministic coach works without the AI.
+      const rate = /429|rate|limit|quota|too many/i.test(e.message || "");
+      App.state.chat.push({ role: "assistant", content: rate
+        ? "I'm fielding a lot of requests right now — give me a few seconds and ask again. Meanwhile your Today plan, logging and progress all work without me. 💪"
+        : "I couldn't reach the coaching engine just now. Try again in a moment — your Today plan, logging and progress keep working offline in the meantime. 💪" });
     }
     saveChat(); renderChatMsgs();
   };
