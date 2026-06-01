@@ -27,7 +27,12 @@ hardened and polished cycle-by-cycle.
 **In-gym logging (beats Strong/Hevy on parity + coaching)**
 - Per-set logging (reps/weight/RPE) with check-off → **auto rest timer** (remembers
   your preferred length), **plate calculator**, **warm-up ramp**, live e1RM, and an
-  **in-the-moment "🏆 PR!"**. Review-&-edit before validating. "Repeat last workout".
+  **in-the-moment "🏆 PR!"** (now also for bodyweight **rep PRs**). Review-&-edit
+  before validating. "Repeat last workout".
+- **Swap an exercise** (⇄) for a same-muscle alternative filtered to your gear —
+  rack taken? one tap, no retyping.
+- **Natural-language logging** ("bench 4×8 70kg…") now parses → drops into the
+  review editor → you confirm. No more silently saving the AI's misread.
 
 **Explore**
 - Interactive **anatomical body map** (tap a muscle, rotate front/back) → exercises
@@ -59,8 +64,12 @@ hardened and polished cycle-by-cycle.
 **Quality**
 - 149 tests; `scripts/qa_smoke.py` drives every screen incl. the full editor;
   `scripts/record_demo.py` records the cursor demo (`demo/cogym_demo.mp4`).
-- Self-caught & fixed bugs: lb/kg shown as kg in 3 places; "deload" message before a
-  week started; Explore "0 quads" muscle-name mismatch; QA-harness selector drift.
+- Self-caught & fixed bugs: lb/kg shown as kg in several places (now unit-free plan
+  notes); "deload" message before a week started; Explore "0 quads" muscle-name
+  mismatch; QA-harness selector drift; **duplicate metric rows on same-day re-log**;
+  **false PR before the bests snapshot loaded**; unstyled white swap button; guide
+  "YOUR PROGRESS" interrupting the how-to; raw 502 leaking into chat (now a calm
+  fallback); "New PR!" achievement unlocking without a measurable PR.
 
 ## Docs to skim
 `RESEARCH.md` (retention science + sources), `COMPETITIVE.md` (how we beat
