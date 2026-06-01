@@ -380,6 +380,7 @@ class TestCoach:
         _add_workout(db_session, date.today(), [("squat", 3, 5, 100, 8)])
         state = _coach_state(db_session)
         assert "sessions this week" in state.lower()
+        assert "training block" in state.lower()  # periodization phase fed to the chat coach
 
     def test_coach_state_includes_plateau(self, db_session):
         # The chat coach must know about a detected plateau so it can advise on it.

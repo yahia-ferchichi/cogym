@@ -203,6 +203,8 @@ def _coach_state(db: Session) -> str:
 
         ins = coach_service.get_insights(db)
         parts = []
+        if ins.block_label:
+            parts.append(f"training block: {ins.block_label}")
         if ins.week_streak:
             parts.append(f"{ins.week_streak}-week streak")
         parts.append(f"{ins.week_sessions}/{ins.weekly_goal} sessions this week")
