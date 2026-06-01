@@ -247,6 +247,16 @@ class TestCoach:
         assert resp.status_code == 200
         assert resp.json()["weekly_goal"] == 3
 
+    def test_weekly_review_celebrates_goal_and_prs(self, db_session):
+        # Goal-met + fresh-PR branches of the weekly-review narrative.
+        p = profile_service.get_or_create(db_session)
+        profile_service.apply_update(db_session, p, {"training_frequency": 1})
+        monday = date.today() - timedelta(days=date.today().weekday())
+        _add_workout(db_session, monday, [("bench press", 3, 5, 80, 8)])
+        rv = coach_service.get_insights(db_session).weekly_review.lower()
+        assert "hit your goal" in rv          # weekly goal met
+        assert "personal record" in rv         # first-ever bench = a PR this week
+
     def test_logging_twice_same_day_merges_into_one_workout(self, client):
         # Re-logging (double-tap, or a second session) must not spawn duplicate
         # workouts that inflate total_workouts and clutter the recent list.
