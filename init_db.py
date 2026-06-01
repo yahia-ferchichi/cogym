@@ -5,10 +5,10 @@ from app.db.models import (  # noqa: F401
     Achievement,
     BodyMetric,
     ComputedMetric,
-    Routine,
     Exercise,
     ExerciseSet,
     Goal,
+    Routine,
     UserProfile,
     Workout,
 )
