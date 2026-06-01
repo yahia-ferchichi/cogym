@@ -272,6 +272,8 @@ textarea { min-height: 90px; resize: vertical; }
 .guide-ico { color: var(--green); font-size: .7rem; vertical-align: middle; opacity: .8; }
 .s-guide { background: transparent; border: 1px solid var(--border); color: var(--green); border-radius: 10px; width: 40px; height: 40px; font-size: .8rem; flex-shrink: 0; }
 .s-guide:active { background: rgba(0,255,135,.12); }
+.s-swap { background: transparent; border: 1px solid var(--border); color: var(--green); border-radius: 10px; width: 40px; height: 40px; font-size: 1rem; flex-shrink: 0; }
+.s-swap:active { background: rgba(0,255,135,.12); }
 
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(4px);
