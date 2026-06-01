@@ -280,6 +280,26 @@ class TestCoach:
         assert resp.status_code == 200
         assert "focus" in resp.json()
 
+    def test_suggest_goal_from_top_lift(self, db_session):
+        profile_service.get_or_create(db_session)
+        # No lifts yet → nothing to anchor a suggestion to.
+        assert coach_service.suggest_goal(db_session) is None
+        _add_workout(db_session, date.today(), [("deadlift", 3, 5, 120, 8)])
+        s = coach_service.suggest_goal(db_session)
+        assert s and "deadlift" in s["title"].lower() and s["kind"] == "strength"
+        # Suggested target is a stretch above the current best e1RM (~140kg).
+        import re
+        tgt = int(re.search(r"(\d+)", s["title"]).group(1))
+        assert tgt > 120
+
+    def test_suggest_goal_skips_when_already_targeted(self, db_session):
+        from app.db.models import Goal
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("deadlift", 3, 5, 120, 8)])
+        db_session.add(Goal(title="Deadlift 200 kg", kind="strength"))
+        db_session.commit()
+        assert coach_service.suggest_goal(db_session) is None  # already chasing deadlift
+
     def test_alternatives_endpoint_respects_equipment(self, client):
         # HTTP wiring: alternatives come from the profile's equipment, exclude self.
         client.post("/api/profile/onboard", json={"equipment": ["bodyweight"]})

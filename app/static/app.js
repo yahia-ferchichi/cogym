@@ -646,11 +646,11 @@ function goalProgress(title, bests, bodyweightKg) {
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest;
+  let plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug;
   try {
-    [plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest] = await Promise.all([
+    [plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug] = await Promise.all([
       api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
-      api("/exercises/bests"), api("/workouts"), api("/body/latest"),
+      api("/exercises/bests"), api("/workouts"), api("/body/latest"), api("/coach/suggest-goal").catch(() => null),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -757,6 +757,10 @@ async function renderToday() {
   if (!(goals || []).length) {
     html += `<div class="muted" style="font-size:.84rem;margin-bottom:8px">No goals yet. Add one — like a first muscle-up or a bodyweight bench — and your coach will work it in.</div>`;
   }
+  const goalSuggestion = goalSug && goalSug.suggestion;
+  if (goalSuggestion && goalSuggestion.title) {
+    html += `<button class="goal-add-btn" id="goal-suggest" style="border-style:dashed;color:var(--green)">💡 Goal idea: ${esc(goalSuggestion.title)} — tap to add</button>`;
+  }
   html += `<button class="goal-add-btn" id="goal-add">＋ Add a goal</button></div>`;
 
   // Habit stats — lead with the week streak (rest-day safe)
@@ -833,6 +837,14 @@ async function renderToday() {
   });
   const ga = $("#goal-add");
   if (ga) ga.onclick = openGoalModal;
+  const gs = $("#goal-suggest");
+  if (gs && goalSuggestion) gs.onclick = async () => {
+    gs.disabled = true;
+    try {
+      await api("/goals", "POST", { title: goalSuggestion.title, kind: goalSuggestion.kind || "strength" });
+      toast(`Goal added: ${goalSuggestion.title} 🎯`); renderToday();
+    } catch (e) { toast(e.message); gs.disabled = false; }
+  };
 
   const sb = $("#start-workout");
   if (sb) sb.onclick = () => openSession(plan.exercises, plan.focus);

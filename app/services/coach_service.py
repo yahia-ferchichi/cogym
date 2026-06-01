@@ -335,6 +335,36 @@ def get_insights(db: Session) -> CoachInsights:
     )
 
 
+def suggest_goal(db: Session) -> dict | None:
+    """Suggest ONE concrete stretch goal from the user's strongest lift — if they
+    don't already have a goal for it and aren't already goal-rich. Turns passive
+    'add a goal' into a personalized prompt (goal-setting is a retention lever)."""
+    from sqlalchemy import func, select
+
+    from app.db.models import ComputedMetric
+
+    profile = profile_service.get_or_create(db)
+    active = [t.lower() for t in analytics.active_goal_titles(db)]
+    if len(active) >= 3:  # don't nag people who already set goals
+        return None
+    rows = db.execute(
+        select(ComputedMetric.exercise_name, func.max(ComputedMetric.estimated_1rm)).group_by(
+            ComputedMetric.exercise_name
+        )
+    ).all()
+    bests = [(n, e) for n, e in rows if e and e > 0]
+    if not bests:
+        return None  # no weighted lift yet → nothing concrete to anchor to
+    name, e1 = max(bests, key=lambda x: x[1])
+    if any(name in t for t in active):
+        return None  # already chasing this lift
+    lb = (profile.units or "kg") == "lb"
+    cur = e1 * 2.2046226 if lb else e1
+    step = 5
+    target = int((cur + step) // step) * step + step  # next clean increment, a real stretch
+    return {"title": f"{name.title()} {target} {'lb' if lb else 'kg'}", "kind": "strength"}
+
+
 def get_volume_landmarks(db: Session) -> VolumeLandmarks:
     """Weekly sets per muscle vs the ~10–20 set hypertrophy landmark (SDT competence)."""
     counts = analytics.weekly_volume_by_muscle(db)

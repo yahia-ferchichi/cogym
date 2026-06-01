@@ -507,6 +507,12 @@ def coach_volume(db: DB):
     return coach_service.get_volume_landmarks(db)
 
 
+@router.get("/coach/suggest-goal")
+def coach_suggest_goal(db: DB):
+    """A personalized stretch-goal suggestion (or null) to nudge goal-setting."""
+    return {"suggestion": coach_service.suggest_goal(db)}
+
+
 @router.post("/coach/log-session", response_model=WorkoutResponse)
 def log_session(req: LogSessionRequest, db: DB):
     """Log a reviewed/edited session — the user's final say on what they actually did.
