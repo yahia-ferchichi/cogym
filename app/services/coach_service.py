@@ -341,28 +341,44 @@ def suggest_goal(db: Session) -> dict | None:
     'add a goal' into a personalized prompt (goal-setting is a retention lever)."""
     from sqlalchemy import func, select
 
-    from app.db.models import ComputedMetric
+    from app.db.models import ComputedMetric, Exercise, ExerciseSet
 
     profile = profile_service.get_or_create(db)
     active = [t.lower() for t in analytics.active_goal_titles(db)]
     if len(active) >= 3:  # don't nag people who already set goals
         return None
+    # Weighted lift → a load stretch goal from the strongest lift.
     rows = db.execute(
         select(ComputedMetric.exercise_name, func.max(ComputedMetric.estimated_1rm)).group_by(
             ComputedMetric.exercise_name
         )
     ).all()
     bests = [(n, e) for n, e in rows if e and e > 0]
-    if not bests:
-        return None  # no weighted lift yet → nothing concrete to anchor to
-    name, e1 = max(bests, key=lambda x: x[1])
-    if any(name in t for t in active):
-        return None  # already chasing this lift
-    lb = (profile.units or "kg") == "lb"
-    cur = e1 * 2.2046226 if lb else e1
-    step = 5
-    target = int((cur + step) // step) * step + step  # next clean increment, a real stretch
-    return {"title": f"{name.title()} {target} {'lb' if lb else 'kg'}", "kind": "strength"}
+    if bests:
+        name, e1 = max(bests, key=lambda x: x[1])
+        if not any(name in t for t in active):
+            lb = (profile.units or "kg") == "lb"
+            cur = e1 * 2.2046226 if lb else e1
+            step = 5
+            target = int((cur + step) // step) * step + step  # next clean increment, a real stretch
+            return {"title": f"{name.title()} {target} {'lb' if lb else 'kg'}", "kind": "strength"}
+    # Bodyweight athlete (no weighted lift, or it's already a goal) → a rep stretch.
+    rep_rows = db.execute(
+        select(Exercise.name, func.max(ExerciseSet.reps))
+        .join(ExerciseSet, ExerciseSet.exercise_id == Exercise.id)
+        .where(ExerciseSet.weight == 0)
+        .group_by(Exercise.name)
+    ).all()
+    if not rep_rows:  # fall back to the summary row when there's no per-set detail
+        rep_rows = db.execute(
+            select(Exercise.name, func.max(Exercise.reps)).where(Exercise.weight == 0).group_by(Exercise.name)
+        ).all()
+    reps_cands = [(n, r) for n, r in rep_rows if r and r >= 5]  # a move they're already strong at
+    if reps_cands:
+        name, reps = max(reps_cands, key=lambda x: x[1])
+        if not any(name in t for t in active):
+            return {"title": f"{name.title()} {int(reps) + 3} reps", "kind": "skill"}
+    return None
 
 
 def get_volume_landmarks(db: Session) -> VolumeLandmarks:

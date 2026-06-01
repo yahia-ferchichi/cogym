@@ -292,6 +292,24 @@ class TestCoach:
         tgt = int(re.search(r"(\d+)", s["title"]).group(1))
         assert tgt > 120
 
+    def test_suggest_goal_rep_stretch_for_bodyweight(self, db_session):
+        # Calisthenics athlete (no weighted lift) gets a rep-stretch suggestion.
+        profile_service.get_or_create(db_session)
+        from app.db.models import Exercise, ExerciseSet, Workout
+        from app.services.metrics_engine import compute_and_store_metrics
+        w = Workout(date=date.today(), raw_input="t")
+        ex = Exercise(name="pullups", sets=3, reps=12, weight=0)
+        for i in range(1, 4):
+            ex.set_details.append(ExerciseSet(set_number=i, reps=12 - i, weight=0))
+        w.exercises.append(ex)
+        db_session.add(w)
+        db_session.flush()
+        compute_and_store_metrics(db_session, [ex], date.today())
+        db_session.commit()
+        s = coach_service.suggest_goal(db_session)
+        assert s and "pullups" in s["title"].lower() and "rep" in s["title"].lower()
+        assert s["kind"] == "skill"
+
     def test_suggest_goal_skips_when_already_targeted(self, db_session):
         from app.db.models import Goal
         profile_service.get_or_create(db_session)
