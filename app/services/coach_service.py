@@ -339,14 +339,28 @@ def suggest_goal(db: Session) -> dict | None:
     """Suggest ONE concrete stretch goal from the user's strongest lift — if they
     don't already have a goal for it and aren't already goal-rich. Turns passive
     'add a goal' into a personalized prompt (goal-setting is a retention lever)."""
+    import re
+
     from sqlalchemy import func, select
 
-    from app.db.models import ComputedMetric, Exercise, ExerciseSet
+    from app.db.models import ComputedMetric, Exercise, ExerciseSet, Goal
 
     profile = profile_service.get_or_create(db)
+    all_goal_titles = [t.lower() for t in db.execute(select(Goal.title)).scalars().all()]
     active = [t.lower() for t in analytics.active_goal_titles(db)]
     if len(active) >= 3:  # don't nag people who already set goals
         return None
+
+    def _prior_target(lift: str) -> float:
+        """Highest numeric target the user has ever set for this lift (active OR
+        done) — so a completed goal isn't re-suggested at the same number."""
+        best = 0.0
+        for t in all_goal_titles:
+            if lift in t:
+                m = re.search(r"(\d+(?:\.\d+)?)", t)
+                if m:
+                    best = max(best, float(m.group(1)))
+        return best
     # Weighted lift → a load stretch goal from the strongest lift.
     rows = db.execute(
         select(ComputedMetric.exercise_name, func.max(ComputedMetric.estimated_1rm)).group_by(
@@ -364,6 +378,7 @@ def suggest_goal(db: Session) -> dict | None:
             cur = e1 * 2.2046226 if lb else e1
             step = 5
             target = int((cur + step) // step) * step + step  # next clean increment, a real stretch
+            target = max(target, int(_prior_target(name)) + step)  # always above any prior goal
             return {"title": f"{name.title()} {target} {'lb' if lb else 'kg'}", "kind": "strength"}
     # Bodyweight athlete (no weighted lift, or it's already a goal) → a rep stretch.
     rep_rows = db.execute(

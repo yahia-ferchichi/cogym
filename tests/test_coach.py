@@ -317,6 +317,18 @@ class TestCoach:
         assert s and "pullups" in s["title"].lower() and "rep" in s["title"].lower()
         assert s["kind"] == "skill"
 
+    def test_suggest_goal_exceeds_a_completed_goal(self, db_session):
+        # Completing a goal must not re-suggest the same target — the next one is higher.
+        from app.db.models import Goal
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("deadlift", 3, 5, 120, 8)])
+        db_session.add(Goal(title="Deadlift 150 kg", kind="strength", done=True))
+        db_session.commit()
+        s = coach_service.suggest_goal(db_session)
+        import re
+        assert s and "deadlift" in s["title"].lower()
+        assert int(re.search(r"(\d+)", s["title"]).group(1)) > 150  # above the completed goal
+
     def test_suggest_goal_skips_when_already_targeted(self, db_session):
         from app.db.models import Goal
         profile_service.get_or_create(db_session)
