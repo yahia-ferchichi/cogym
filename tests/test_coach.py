@@ -83,6 +83,18 @@ class TestAnalytics:
         _add_workout(db_session, old, [("squat", 3, 5, 100, 8)])
         assert analytics.current_streak(db_session, date.today()) == 0
 
+    def test_streak_grace_counts_yesterday_across_month_boundary(self, db_session):
+        # Trained through the last day of May but not yet on June 1: the streak holds
+        # (one-day grace) and date math is calendar-correct across the month edge.
+        for d in (date(2026, 5, 30), date(2026, 5, 31)):
+            _add_workout(db_session, d, [("squat", 3, 5, 100, 8)])
+        assert analytics.current_streak(db_session, date(2026, 6, 1)) == 2  # not 0
+
+    def test_longest_streak_spans_month_boundary(self, db_session):
+        for d in (date(2026, 5, 30), date(2026, 5, 31), date(2026, 6, 1)):
+            _add_workout(db_session, d, [("squat", 3, 5, 100, 8)])
+        assert analytics.longest_streak(db_session) == 3
+
     def test_weekly_sessions_and_volume(self, db_session):
         today = date.today()
         monday = today - timedelta(days=today.weekday())
