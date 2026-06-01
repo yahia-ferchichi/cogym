@@ -119,14 +119,16 @@ cp .env.example .env
 # Initialize database
 uv run python init_db.py
 
-# Start the API
+# Start the API + app (the PWA is served at /)
 uv run uvicorn app.main:app --reload
-
-# In another terminal — start the frontend
-uv run streamlit run frontend/streamlit_app.py
 ```
 
-The API runs at `http://localhost:8000` and the UI at `http://localhost:8501`.
+Open **`http://localhost:8000`** — that's the installable PWA (the primary app)
+on the same origin as the API. Interactive API docs are at `/docs`.
+
+> Optional: a separate Streamlit desktop dashboard also exists —
+> `uv run streamlit run frontend/streamlit_app.py` (serves at `:8501`). It's not
+> required to use CoGym; the PWA at `/` is the main experience.
 
 ## API Reference
 
