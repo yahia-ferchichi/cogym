@@ -516,19 +516,20 @@ def log_session(req: LogSessionRequest, db: DB):
     """
     target = req.entry_date or date.today()
     workout = _workout_for_date(db, target, "Reviewed session")
+    added = []
     for ex in req.exercises:
-        workout.exercises.append(
-            Exercise(
-                name=ex.name.strip().lower(),
-                sets=ex.sets,
-                reps=ex.reps,
-                weight=ex.weight,
-                rpe=ex.rpe,
-            )
+        e = Exercise(
+            name=ex.name.strip().lower(),
+            sets=ex.sets,
+            reps=ex.reps,
+            weight=ex.weight,
+            rpe=ex.rpe,
         )
+        workout.exercises.append(e)
+        added.append(e)
     db.flush()
-    if workout.exercises:
-        compute_and_store_metrics(db, workout.exercises, target)
+    if added:  # only the newly-added lifts — re-logging mustn't recompute existing ones
+        compute_and_store_metrics(db, added, target)
     db.commit()
     _unlock_achievements(db)
     db.refresh(workout)
@@ -540,6 +541,7 @@ def log_detailed(req: LogDetailedRequest, db: DB):
     """Log a session with per-set detail (set 1: 80×8, set 2: 80×7…) — the serious-lifter path."""
     target = req.entry_date or date.today()
     workout = _workout_for_date(db, target, "Logged session (per-set)")
+    added = []
     for le in req.exercises:
         sets = [s for s in le.sets if s.reps and s.reps > 0]
         if not sets:
@@ -557,9 +559,10 @@ def log_detailed(req: LogDetailedRequest, db: DB):
                 ExerciseSet(set_number=i, reps=s.reps, weight=s.weight, rpe=s.rpe)
             )
         workout.exercises.append(ex)
+        added.append(ex)
     db.flush()
-    if workout.exercises:
-        compute_and_store_metrics(db, workout.exercises, target)
+    if added:  # only the newly-added lifts — re-logging mustn't recompute existing ones
+        compute_and_store_metrics(db, added, target)
     db.commit()
     _unlock_achievements(db)
     db.refresh(workout)

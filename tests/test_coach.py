@@ -235,6 +235,8 @@ class TestCoach:
         names = {e["name"] for e in todays[0]["exercises"]}
         assert {"bench press", "squat"} <= names
         assert client.get("/api/coach/insights").json()["total_workouts"] == 1
+        # The second log must NOT recompute metrics for the first lift (one row/date).
+        assert len(client.get("/api/metrics/bench press").json()) == 1
 
     def test_today_endpoint(self, client):
         client.post("/api/profile/onboard", json={"preferred_style": "push_pull_legs"})
