@@ -185,6 +185,18 @@ class TestPlateauDetection:
         assert "plateau" in (sq.note or "").lower()
 
 
+class TestTrainingBlock:
+    def test_block_phases(self):
+        from app.services.coach_service import _training_block
+        # Build weeks 1..4, deload-next warning on the last build week.
+        assert _training_block(0, False) == ("build", "Build · week 1 of 4")
+        assert _training_block(2, False)[1] == "Build · week 3 of 4"
+        assert "deload next week" in _training_block(3, False)[1]  # week 4 of 4
+        # Deload overrides the build label.
+        phase, label = _training_block(6, True)
+        assert phase == "deload" and "deload" in label.lower()
+
+
 class TestVolumeLandmarks:
     def test_status_classification(self, db_session):
         profile_service.get_or_create(db_session)

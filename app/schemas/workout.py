@@ -277,6 +277,9 @@ class CoachInsights(BaseModel):
     # Plateau detection: a still-trained lift whose e1RM has stopped progressing.
     plateau_exercise: str = ""
     plateau_note: str = ""
+    # Periodization: current training-block (mesocycle) phase + human label.
+    block_phase: str = "build"  # "build" | "deload"
+    block_label: str = ""
 
 
 class MuscleVolume(BaseModel):

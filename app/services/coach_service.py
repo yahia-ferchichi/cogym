@@ -265,6 +265,21 @@ def _streak_message(ws: dict, longest_week: int) -> str:
     return "Hit your weekly goal to start a streak. The habit starts with one week."
 
 
+_BLOCK_LEN = 4  # weeks of progressive build before a planned deload (4 build + 1 deload)
+
+
+def _training_block(week_streak: int, deload: bool) -> tuple[str, str]:
+    """Frame the open-ended streak as a periodized training block (mesocycle):
+    4 build weeks → a deload week. Pure view over the existing week-streak; gives
+    the user a structured 'Week 3 of 4, deload next' narrative instead of a number.
+    Returns (phase, label)."""
+    if deload:
+        return "deload", "Deload week — recover to grow"
+    wk = min(max(week_streak, 0), _BLOCK_LEN - 1) + 1  # 1..BLOCK_LEN
+    tail = " — deload next week" if wk >= _BLOCK_LEN else ""
+    return "build", f"Build · week {wk} of {_BLOCK_LEN}{tail}"
+
+
 def get_insights(db: Session) -> CoachInsights:
     profile = profile_service.get_or_create(db)
     weekly_goal = max(1, profile.training_frequency)
@@ -292,6 +307,7 @@ def get_insights(db: Session) -> CoachInsights:
         "before adding load, or swap a close variation for 2–3 weeks."
         if plateau else ""
     )
+    block_phase, block_label = _training_block(ws["week_streak"], deload)
     return CoachInsights(
         current_streak=analytics.current_streak(db),
         longest_streak=analytics.longest_streak(db),
@@ -314,6 +330,8 @@ def get_insights(db: Session) -> CoachInsights:
         deload_note=deload_note,
         plateau_exercise=plateau_exercise,
         plateau_note=plateau_note,
+        block_phase=block_phase,
+        block_label=block_label,
     )
 
 

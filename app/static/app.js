@@ -671,6 +671,7 @@ async function renderToday() {
     </div>
     <div class="coach-headline">${esc(plan.headline)}</div>
     <div class="coach-sub">${esc(plan.subtitle)}</div>
+    ${insights.block_label ? `<div class="coach-block" style="color:${insights.block_phase === "deload" ? "var(--gold)" : "var(--green)"}">📆 ${esc(insights.block_label)}</div>` : ""}
     <div class="coach-readiness">💡 ${esc(plan.readiness_note)}</div>
   </div>`;
 
