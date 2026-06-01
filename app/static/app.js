@@ -103,8 +103,8 @@ function openGuide(name) {
       <img class="guide-gif" src="${g.gif}" alt="${esc(name)} demonstration" loading="lazy"/>
       <h3 class="guide-title">${esc(name)}</h3>
       ${chips ? `<div class="mchips">${chips}</div>` : ""}
-      <div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:12px 0 4px">HOW TO</div>
       <div id="guide-hist"></div>
+      <div class="muted" style="font-size:.7rem;letter-spacing:1px;margin:12px 0 4px">HOW TO</div>
       <ol class="guide-steps">${steps || "<li>Focus on controlled reps and full range of motion.</li>"}</ol>
       <button class="btn btn-sm" id="guide-add" style="margin-top:6px">➕ Start a session with this</button>
       <div class="muted" style="font-size:.66rem;margin-top:10px">Demo: Free Exercise DB (public domain)</div>
