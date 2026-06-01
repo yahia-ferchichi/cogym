@@ -300,6 +300,28 @@ def exercise_alternatives(name: str, db: DB):
     return {"alternatives": exercise_library.alternatives_for(name, eq)}
 
 
+@router.get("/exercises/rep-bests")
+def exercise_rep_bests(db: DB):
+    """Best single-set reps per exercise — powers progress bars for rep goals
+    (e.g. '15 pull-ups'), the bodyweight analog of the e1RM 'bests'."""
+    from sqlalchemy import func
+
+    best: dict[str, int] = {}
+    rows = db.execute(
+        select(Exercise.name, func.max(ExerciseSet.reps))
+        .join(ExerciseSet, ExerciseSet.exercise_id == Exercise.id)
+        .group_by(Exercise.name)
+    ).all()
+    for n, r in rows:
+        if r:
+            best[n] = int(r)
+    # Include summary-row reps for exercises logged without per-set detail.
+    for n, r in db.execute(select(Exercise.name, func.max(Exercise.reps)).group_by(Exercise.name)).all():
+        if r and int(r) > best.get(n, 0):
+            best[n] = int(r)
+    return best
+
+
 @router.get("/exercises/bests")
 def exercise_bests(db: DB):
     """All-time best e1RM per exercise — powers 'your best' badges in Explore."""

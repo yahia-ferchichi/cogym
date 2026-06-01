@@ -318,6 +318,13 @@ class TestCoach:
         db_session.commit()
         assert coach_service.suggest_goal(db_session) is None  # already chasing deadlift
 
+    def test_rep_bests_endpoint(self, client):
+        client.post("/api/profile/onboard", json={})
+        client.post("/api/coach/log-detailed", json={"exercises": [
+            {"name": "pullups", "sets": [{"reps": 8, "weight": 0}, {"reps": 12, "weight": 0}]}]})
+        best = client.get("/api/exercises/rep-bests").json()
+        assert best.get("pullups") == 12  # max single-set reps
+
     def test_alternatives_endpoint_respects_equipment(self, client):
         # HTTP wiring: alternatives come from the profile's equipment, exclude self.
         client.post("/api/profile/onboard", json={"equipment": ["bodyweight"]})

@@ -619,9 +619,20 @@ const LIFT_ALIASES = {
 // ("Deadlift 100kg") and bodyweight-relative ones ("Bench bodyweight",
 // "Squat 2× bodyweight") when bodyweight is known. Returns null unless a known
 // lift + a resolvable target are both clear.
-function goalProgress(title, bests, bodyweightKg) {
-  if (!bests) return null;
+function goalProgress(title, bests, bodyweightKg, repBests) {
   const t = (title || "").toLowerCase();
+  // Rep goal (e.g. "pullups 15 reps") — track best logged reps vs target.
+  const repM = t.match(/(\d+)\s*reps?\b/);
+  if (repM && repBests) {
+    let rk = null;
+    for (const k of Object.keys(repBests)) { if (t.includes(k)) { rk = k; break; } }
+    const tgt = parseInt(repM[1]);
+    if (rk && tgt > 0) {
+      const best = repBests[rk] || 0;
+      return { pct: Math.min(100, Math.round((best / tgt) * 100)), bestReps: best, tgtReps: tgt, isReps: true };
+    }
+  }
+  if (!bests) return null;
   let key = null;
   for (const k of Object.keys(bests)) { if (t.includes(k)) { key = k; break; } }
   if (!key) for (const w of Object.keys(LIFT_ALIASES)) {
@@ -646,11 +657,12 @@ function goalProgress(title, bests, bodyweightKg) {
 
 async function renderToday() {
   root().innerHTML = header() + spinner();
-  let plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug;
+  let plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug, repBests;
   try {
-    [plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug] = await Promise.all([
+    [plan, insights, achievements, goals, routines, bests, recentWorkouts, bwLatest, goalSug, repBests] = await Promise.all([
       api("/coach/today"), api("/coach/insights"), api("/achievements"), api("/goals"), api("/routines"),
       api("/exercises/bests"), api("/workouts"), api("/body/latest"), api("/coach/suggest-goal").catch(() => null),
+      api("/exercises/rep-bests").catch(() => ({})),
     ]);
   } catch (e) {
     root().innerHTML = header() + `<div class="card error">Couldn't load your coach: ${esc(e.message)}</div>`;
@@ -659,7 +671,7 @@ async function renderToday() {
 
   celebrate(achievements);
   celebratePRs(insights.prs_this_week || []);
-  celebrateGoals(goals || [], bests, bwLatest && bwLatest.weight_kg);
+  celebrateGoals(goals || [], bests, bwLatest && bwLatest.weight_kg, repBests);
 
   const [rc, rl] = READY[plan.readiness] || ["#888", plan.readiness.toUpperCase()];
   let html = header();
@@ -738,14 +750,17 @@ async function renderToday() {
   html += `<div class="section-title">🎯 Your Goals <span class="muted" style="font-size:.68rem;font-weight:400">— the coach builds toward these</span></div>`;
   html += `<div class="goals-wrap">`;
   (goals || []).forEach((g) => {
-    const prog = g.done ? null : goalProgress(g.title, bests, bwLatest && bwLatest.weight_kg);
+    const prog = g.done ? null : goalProgress(g.title, bests, bwLatest && bwLatest.weight_kg, repBests);
     const hit = prog && prog.pct >= 100;  // measurable goal reached but not yet logged
+    const progLabel = prog && prog.isReps
+      ? `${prog.bestReps} / ${prog.tgtReps} reps · ${prog.pct}%`
+      : prog ? `${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%` : "";
     const progHtml = prog
       ? (hit
         ? `<div class="goal-prog goal-hit"><div class="track"><div class="fill" style="width:100%"></div></div>
            <span class="goal-prog-label">🎉 Goal smashed — tap ✅ to log it!</span></div>`
         : `<div class="goal-prog"><div class="track"><div class="fill" style="width:${prog.pct}%"></div></div>
-           <span class="goal-prog-label">${fmtWeight(Math.round(prog.bestKg * 10) / 10)} / ${fmtWeight(Math.round(prog.tgtKg * 10) / 10)} · ${prog.pct}%</span></div>`)
+           <span class="goal-prog-label">${progLabel}</span></div>`)
       : "";
     html += `<div class="goal-chip ${g.done ? "done" : ""} ${hit ? "hit" : ""}">
       <span class="goal-toggle" data-id="${g.id}">${g.done ? "✅" : "⭕"}</span>
@@ -979,13 +994,13 @@ function celebratePRs(prs) {
   }
 }
 
-function celebrateGoals(goals, bests, bwKg) {
+function celebrateGoals(goals, bests, bwKg, repBests) {
   // Toast the moment a measurable goal first crosses 100% — goal achievement is
   // one of the strongest retention triggers. localStorage-baselined like PRs so
   // pre-existing hits don't spam on first load.
   const hit = (goals || [])
     .filter((g) => !g.done)
-    .filter((g) => { const p = goalProgress(g.title, bests, bwKg); return p && p.pct >= 100; })
+    .filter((g) => { const p = goalProgress(g.title, bests, bwKg, repBests); return p && p.pct >= 100; })
     .map((g) => g.title.toLowerCase());
   let seen = JSON.parse(localStorage.getItem("cogym_seen_goals") || "null");
   if (seen === null) { localStorage.setItem("cogym_seen_goals", JSON.stringify(hit)); return; }
