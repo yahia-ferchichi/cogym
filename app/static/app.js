@@ -1340,8 +1340,10 @@ async function loadRecent() {
       byDate[w.date].push(...(w.exercises || []));
       ids[w.date].push(w.id);
     });
-    const last = workouts[0];
-    const repeatBtn = (last && (last.exercises || []).length)
+    // Repeat the whole most-recent *day*, not just one row (a day can hold more
+    // than one logged session), and key off that day's full exercise list.
+    const lastExs = byDate[order[0]] || [];
+    const repeatBtn = lastExs.length
       ? `<button class="btn btn-ghost btn-sm" id="repeat-last" style="margin-bottom:12px">🔁 Repeat last workout</button>`
       : "";
     $("#recent").innerHTML = repeatBtn + order.slice(0, 10).map((date) => {
@@ -1362,7 +1364,7 @@ async function loadRecent() {
     bindGuides($("#recent"));
     const rb = $("#repeat-last");
     if (rb) rb.onclick = () => openSession(
-      (last.exercises || []).map((e) => ({ name: e.name, sets: e.sets, reps: e.reps, target_weight: e.weight })),
+      lastExs.map((e) => ({ name: e.name, sets: e.sets, reps: e.reps, target_weight: e.weight })),
       "Repeat last",
     );
     $("#recent").querySelectorAll(".wk-del").forEach((btn) => {
