@@ -1018,6 +1018,7 @@ function openSession(planExercises, focusLabel) {
     return { name: ex.name || "", sets, hold: !!ex.is_hold || HOLD_MOVES.has((ex.name || "").trim().toLowerCase()) };
   });
   App.state.sessionFocus = focusLabel || "Workout";
+  App.state.prReady = false;  // don't judge PRs until this session's bests snapshot loads
   renderSession();
   loadLastPerf();
 }
@@ -1042,6 +1043,9 @@ async function loadLastPerf() {
       if (bs && bs.reps) App.state.exBestReps[n.toLowerCase()] = bs.reps;
     } catch (e) { /* best-effort */ }
   }));
+  // Snapshots are in — safe to judge PRs now (avoids a false PR if a set is
+  // checked off during this async load, when bests would read as 0).
+  App.state.prReady = true;
 }
 
 function renderSession() {
@@ -1253,10 +1257,12 @@ function renderSessRows() {
       row.classList.toggle("set-done-row", s.done);
       if (s.done) {
         startRest(parseInt(localStorage.getItem("cogym_rest")) || 90);  // auto-rest at preferred length
-        // In-the-moment PR: did this set beat the all-time best e1RM?
+        // In-the-moment PR: did this set beat the all-time best? Only once the
+        // bests snapshot has loaded — otherwise a quick check-off reads best=0
+        // and falsely celebrates.
         const f = units() === "lb" ? KG_TO_LB : 1;
         const wkg = (parseFloat(s.weight) || 0) / f, reps = parseInt(s.reps) || 0;
-        if (wkg > 0 && reps > 0) {
+        if (App.state.prReady && wkg > 0 && reps > 0) {
           const e1 = wkg * (1 + reps / 30);
           const key = (ex.name || "").trim().toLowerCase();
           const best = (App.state.exBests || {})[key] || 0;
@@ -1266,7 +1272,7 @@ function renderSessRows() {
             row.classList.add("set-pr");
             toast(`🏆 PR! ${ex.name} — ${fmtWeight(Math.round(e1 * 10) / 10)} est. 1RM`);
           }
-        } else if (wkg === 0 && reps > 0) {
+        } else if (App.state.prReady && wkg === 0 && reps > 0) {
           // Bodyweight rep PR: beat the best logged reps for this move. Only when
           // there's a known prior best (avoids false PRs on a brand-new lift).
           const key = (ex.name || "").trim().toLowerCase();
