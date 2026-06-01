@@ -1697,7 +1697,20 @@ async function renderCoach() {
   if (!App.state.chat) App.state.chat = [{ role: "assistant", content: GREETING }];
 
   const showPrompts = App.state.chat.length <= 1;
-  const PROMPTS = ["What should I train today?", "Form tips for squats", "Am I doing enough volume?", "What should I eat to build muscle?"];
+  let PROMPTS = ["What should I train today?", "Form tips for squats", "Am I doing enough volume?", "What should I eat to build muscle?"];
+  if (showPrompts) {
+    // Personalize the starters to the user's actual state — today's lift and any
+    // detected plateau — so the coach feels aware, not canned. Best-effort.
+    try {
+      const [plan, ins] = await Promise.all([api("/coach/today"), api("/coach/insights")]);
+      const lift = plan && plan.exercises && plan.exercises[0] && plan.exercises[0].name;
+      PROMPTS = ["What should I train today?",
+        lift ? `Form tips for ${lift}` : "Form tips for the squat",
+        "Am I doing enough volume?", "What should I eat to build muscle?"];
+      if (ins && ins.plateau_exercise) PROMPTS.splice(2, 0, `How do I break my ${ins.plateau_exercise} plateau?`);
+      PROMPTS = PROMPTS.slice(0, 4);
+    } catch (e) { /* keep the static defaults */ }
+  }
   const promptsHtml = showPrompts
     ? `<div class="chat-prompts">${PROMPTS.map((p) => `<button class="chat-prompt">${p}</button>`).join("")}</div>`
     : "";
