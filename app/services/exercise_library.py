@@ -112,11 +112,19 @@ def muscles_for(name: str) -> list[str]:
 
 
 _HOLD_INDEX = {e.name for e in _LIB if e.hold}
+# Free-weight compounds (squat/bench/deadlift/OHP/rows…) — the lifts worth setting
+# a PR goal on, distinct from machine compounds (leg press) and isolations.
+_MAIN_LIFT_INDEX = {e.name for e in _LIB if e.compound and e.equipment in ("barbell", "dumbbell")}
 
 
 def is_hold(name: str) -> bool:
     """True for isometric moves (plank, etc.) — prescribed as a timed hold, not reps."""
     return name.strip().lower() in _HOLD_INDEX
+
+
+def is_main_lift(name: str) -> bool:
+    """True for free-weight compound lifts — the natural anchors for strength goals."""
+    return name.strip().lower() in _MAIN_LIFT_INDEX
 
 
 def alternatives_for(name: str, equipment: list[str], limit: int = 4) -> list[str]:

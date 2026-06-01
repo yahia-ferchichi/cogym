@@ -292,6 +292,13 @@ class TestCoach:
         tgt = int(re.search(r"(\d+)", s["title"]).group(1))
         assert tgt > 120
 
+    def test_suggest_goal_prefers_compound_over_machine(self, db_session):
+        # Leg press has a higher e1RM, but the goal should anchor to the compound.
+        profile_service.get_or_create(db_session)
+        _add_workout(db_session, date.today(), [("leg press", 4, 8, 200, 8), ("deadlift", 3, 5, 120, 8)])
+        s = coach_service.suggest_goal(db_session)
+        assert s and "deadlift" in s["title"].lower()
+
     def test_suggest_goal_rep_stretch_for_bodyweight(self, db_session):
         # Calisthenics athlete (no weighted lift) gets a rep-stretch suggestion.
         profile_service.get_or_create(db_session)

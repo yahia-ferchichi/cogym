@@ -355,7 +355,10 @@ def suggest_goal(db: Session) -> dict | None:
     ).all()
     bests = [(n, e) for n, e in rows if e and e > 0]
     if bests:
-        name, e1 = max(bests, key=lambda x: x[1])
+        # Anchor to the strongest free-weight main lift (squat/bench/deadlift…) —
+        # a goal worth chasing — over a machine that may have a higher raw e1RM.
+        mains = [b for b in bests if exercise_library.is_main_lift(b[0])]
+        name, e1 = max(mains or bests, key=lambda x: x[1])
         if not any(name in t for t in active):
             lb = (profile.units or "kg") == "lb"
             cur = e1 * 2.2046226 if lb else e1
