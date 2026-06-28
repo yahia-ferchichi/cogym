@@ -1,11 +1,25 @@
 :root {
   /* Surfaces — elevated greys, never pure black (avoids halation, keeps depth) */
-  --bg: #0F1216;
+  --bg: #080B0F;
   --surface: #161A20;
   --surface-2: #1E242C;
   --surface-3: #262E39;
   --border: #283039;
   --border-strong: #39424E;
+  /* Glass — translucent frosted panels that float over the aurora background.
+     Alpha kept high enough that --text stays WCAG-AA legible over any aurora hue. */
+  --glass: rgba(20, 25, 32, 0.55);
+  --glass-2: rgba(28, 34, 43, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 38%);
+  --blur: saturate(1.4) blur(22px);
+  /* Aurora — a living, layered colour field behind everything (fixed; cards
+     refract different hues as you scroll). Subtle, premium, not gamer-RGB. */
+  --aurora:
+    radial-gradient(135% 95% at 50% -22%, rgba(25, 217, 129, 0.24), transparent 52%),
+    radial-gradient(85% 55% at 102% 16%, rgba(90, 169, 255, 0.12), transparent 55%),
+    radial-gradient(95% 65% at -12% 58%, rgba(18, 184, 138, 0.13), transparent 55%),
+    radial-gradient(75% 55% at 92% 104%, rgba(25, 217, 129, 0.11), transparent 60%);
   /* Text tiers (WCAG AA on --bg) */
   --text: #ECEEF2;
   --muted: #9AA4B2;
@@ -43,6 +57,16 @@ html, body {
   font-family: 'Inter', system-ui, sans-serif;
   overscroll-behavior-y: contain;
 }
+/* The aurora lives on a fixed full-viewport layer so frosted cards refract it
+   and it never scrolls away — the whole app feels alive instead of flat. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: var(--aurora), var(--bg);
+  z-index: -1;
+  pointer-events: none;
+}
 
 h1, h2, h3, h4 { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; margin: 0; }
 
@@ -76,14 +100,15 @@ button { font-family: inherit; cursor: pointer; }
 .icon-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); width: 38px; height: 38px; border-radius: 10px; font-size: 1.1rem; }
 
 /* --- Cards --- */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-card); }
+.card { background: var(--glass-sheen), var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-radius: var(--r-lg); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-card); }
 
 /* --- Coach hero --- */
-.coach-hero { background: var(--grad-hero); border: 1px solid var(--border-strong); border-top-color: rgba(25,217,129,.35); box-shadow: var(--shadow-card); position: relative; overflow: hidden; }
-.coach-hero::before { content: ""; position: absolute; top: -40%; right: -20%; width: 60%; height: 120%; background: radial-gradient(closest-side, rgba(25,217,129,.16), transparent 70%); pointer-events: none; }
+.coach-hero { background: linear-gradient(152deg, rgba(35,229,141,.22), rgba(15,180,107,.10) 38%, rgba(16,20,26,.55) 72%), var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-top-color: rgba(35,229,141,.5); box-shadow: var(--shadow-card), var(--glow-brand); position: relative; overflow: hidden; }
+.coach-hero::before { content: ""; position: absolute; top: -45%; right: -22%; width: 70%; height: 130%; background: radial-gradient(closest-side, rgba(35,229,141,.28), transparent 70%); pointer-events: none; }
+.coach-hero::after { content: ""; position: absolute; left: -30%; bottom: -55%; width: 75%; height: 130%; background: radial-gradient(closest-side, rgba(90,169,255,.14), transparent 70%); pointer-events: none; }
 .coach-row { display: flex; justify-content: space-between; align-items: center; }
 .coach-focus { font-family: 'Oswald'; color: var(--green); font-size: .8rem; font-weight: 600; letter-spacing: 2px; }
-.coach-headline { font-family: 'Oswald'; font-size: 1.45rem; font-weight: 700; margin: 10px 0 6px; line-height: 1.15; }
+.coach-headline { font-family: 'Oswald'; font-size: 1.7rem; font-weight: 700; margin: 11px 0 7px; line-height: 1.12; }
 .coach-sub { color: #B8BCC4; font-size: .9rem; }
 .coach-readiness { color: var(--gold); font-size: .82rem; background: rgba(255,201,60,.08); border-radius: var(--r-sm); padding: 9px 12px; margin-top: 12px; position: relative; }
 .coach-block { font-size: .72rem; font-weight: 600; letter-spacing: .3px; margin-top: 10px; }
@@ -91,7 +116,7 @@ button { font-family: inherit; cursor: pointer; }
 .badge-ready { border: 1px solid; padding: 3px 10px; border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: 1px; }
 
 /* --- Plan list --- */
-.plan-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 11px 13px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--green); border-radius: 12px; margin-bottom: 8px; }
+.plan-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 11px 13px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-left: 3px solid var(--green); border-radius: 12px; margin-bottom: 8px; }
 .plan-name { font-weight: 600; text-transform: capitalize; }
 .plan-scheme { color: var(--blue); font-family: 'Oswald'; font-size: 1rem; white-space: nowrap; }
 .plan-note { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; }
@@ -106,7 +131,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* --- Stat grid --- */
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 8px; text-align: center; box-shadow: var(--shadow-card); }
+.stat { background: var(--glass-sheen), var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-radius: var(--r); padding: 14px 8px; text-align: center; box-shadow: var(--shadow-card); }
 .stat-big { font-family: 'Oswald'; font-size: 1.5rem; font-weight: 700; color: var(--green); line-height: 1; }
 .stat-label { color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .5px; margin-top: 5px; }
 .stat-sub { color: #B8BCC4; font-size: .68rem; margin-top: 3px; }
