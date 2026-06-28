@@ -16,13 +16,13 @@ from sqlalchemy.orm import Session
 from app.services import coach_service, profile_service
 
 W, H = 1080, 1350
-BG = (14, 17, 23)
-SURFACE = (26, 29, 35)
-GREEN = (0, 255, 135)
-GOLD = (255, 215, 0)
-BLUE = (0, 212, 255)
-TEXT = (250, 250, 250)
-MUTED = (139, 145, 155)
+BG = (15, 18, 22)
+SURFACE = (30, 36, 44)
+GREEN = (25, 217, 129)
+GOLD = (255, 201, 60)
+BLUE = (90, 169, 255)
+TEXT = (236, 238, 242)
+MUTED = (154, 164, 178)
 
 _FONT_CANDIDATES = [
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",

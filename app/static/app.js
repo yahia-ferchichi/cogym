@@ -476,7 +476,7 @@ function switchView(view) {
 }
 
 const LOGO_SVG = `<svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
-  <g fill="#00FF87">
+  <g fill="#19D981">
     <rect x="34" y="43" width="32" height="14" rx="7"/>
     <rect x="22" y="31" width="11" height="38" rx="4"/>
     <rect x="67" y="31" width="11" height="38" rx="4"/>
@@ -604,9 +604,9 @@ function renderOnboarding() {
 // TODAY
 // ----------------------------------------------------------------------------
 const READY = {
-  fresh: ["#00FF87", "FRESH"], ready: ["#00D4FF", "READY"],
-  fatigued: ["#FF6B35", "FATIGUED"], rest: ["#FFD700", "RECOVER"],
-  deload: ["#FFD700", "DELOAD"],
+  fresh: ["#19D981", "FRESH"], ready: ["#5AA9FF", "READY"],
+  fatigued: ["#FF7A45", "FATIGUED"], rest: ["#FFC93C", "RECOVER"],
+  deload: ["#FFC93C", "DELOAD"],
 };
 
 // Common lift words -> library exercise key (for goal progress matching).
@@ -734,13 +734,13 @@ async function renderToday() {
 
   // Streak message (forgiving, fitness-appropriate) + identity reinforcement
   const atRisk = insights.week_streak_at_risk;
-  html += `<div class="banner" style="${atRisk ? "border-color:var(--orange);background:rgba(255,107,53,.08)" : ""};margin-top:14px">
+  html += `<div class="banner" style="${atRisk ? "border-color:var(--orange);background:rgba(255,122,69,.08)" : ""};margin-top:14px">
     ${esc(insights.streak_message || "")}</div>`;
   if (insights.deload_suggested && insights.deload_note) {
-    html += `<div class="banner" style="border-color:var(--gold);background:rgba(255,215,0,.07)">${esc(insights.deload_note)}</div>`;
+    html += `<div class="banner" style="border-color:var(--gold);background:rgba(255,201,60,.07)">${esc(insights.deload_note)}</div>`;
   }
   if (insights.plateau_note) {
-    html += `<div class="banner" style="border-color:var(--orange);background:rgba(255,107,53,.07)">${esc(insights.plateau_note)}</div>`;
+    html += `<div class="banner" style="border-color:var(--orange);background:rgba(255,122,69,.07)">${esc(insights.plateau_note)}</div>`;
   }
   if (insights.identity_line) {
     html += `<div class="identity">${esc(insights.identity_line)}</div>`;
@@ -1409,7 +1409,7 @@ async function loadRecent() {
 // ----------------------------------------------------------------------------
 // PROGRESS
 // ----------------------------------------------------------------------------
-function sparkline(values, color = "#00FF87") {
+function sparkline(values, color = "#19D981") {
   if (!values.length) return "";
   const w = 300, h = 70, pad = 6;
   const min = Math.min(...values), max = Math.max(...values);
@@ -1545,7 +1545,7 @@ async function renderProgress() {
         <div class="stat-big">${cur.toFixed(1)} <span style="font-size:.9rem;color:var(--muted)">${units()}</span></div>
         <div class="muted" style="font-size:.85rem">${delta >= 0 ? "+" : ""}${delta.toFixed(1)} ${units()} all-time</div>
       </div>
-      ${sparkline(vals, "#00D4FF")}
+      ${sparkline(vals, "#5AA9FF")}
     </div>`;
   } else if (body.length === 1) {
     const f = units() === "lb" ? KG_TO_LB : 1;
