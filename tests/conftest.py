@@ -5,7 +5,17 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.database import Base, get_db
-from app.db.models import ComputedMetric, Exercise, Workout  # noqa: F401
+from app.db.models import (  # noqa: F401
+    Achievement,
+    BodyMetric,
+    ComputedMetric,
+    Exercise,
+    ExerciseSet,
+    Goal,
+    Routine,
+    UserProfile,
+    Workout,
+)
 
 
 @pytest.fixture()

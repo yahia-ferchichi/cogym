@@ -1,0 +1,493 @@
+/* ============================================
+   CoGym V2 — Dark Gym-Bro Theme
+   Nike Training Club inspired
+   ============================================ */
+
+/* --- Google Fonts --- */
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+/* --- Global Overrides --- */
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: 'Oswald', sans-serif !important;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+/* --- Main container --- */
+.stApp {
+    background-color: #0E1117;
+}
+
+/* --- Header Hero --- */
+.hero-header {
+    background: linear-gradient(135deg, #0E1117 0%, #1A1D23 50%, #0E1117 100%);
+    border-bottom: 2px solid #00FF87;
+    padding: 1.5rem 2rem;
+    margin-bottom: 1.5rem;
+    border-radius: 0 0 12px 12px;
+}
+
+.hero-header h1 {
+    font-family: 'Oswald', sans-serif !important;
+    font-size: 2.8rem;
+    font-weight: 700;
+    color: #FAFAFA;
+    margin: 0;
+    letter-spacing: 3px;
+}
+
+.hero-header .tagline {
+    color: #00FF87;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 2px;
+    margin-top: 0.25rem;
+}
+
+/* --- Metric Cards --- */
+div[data-testid="stMetric"] {
+    background: #1A1D23;
+    border-left: 4px solid #00FF87;
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    box-shadow: 0 0 15px rgba(0, 255, 135, 0.08);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stMetric"]:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 25px rgba(0, 255, 135, 0.15);
+}
+
+div[data-testid="stMetric"] label {
+    color: #888 !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.8rem !important;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+    color: #00FF87 !important;
+    font-family: 'Oswald', sans-serif !important;
+    font-size: 1.8rem !important;
+}
+
+div[data-testid="stMetric"] [data-testid="stMetricDelta"] {
+    color: #FF6B35 !important;
+}
+
+/* --- Tab Styling --- */
+button[data-baseweb="tab"] {
+    font-family: 'Oswald', sans-serif !important;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: #888 !important;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    transition: color 0.2s ease;
+}
+
+button[data-baseweb="tab"]:hover {
+    color: #FAFAFA !important;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+    color: #00FF87 !important;
+    border-bottom: 3px solid #00FF87 !important;
+}
+
+div[data-baseweb="tab-highlight"] {
+    background-color: #00FF87 !important;
+}
+
+/* --- Data Editor (Editable Table) --- */
+div[data-testid="stDataEditor"] {
+    border: 1px solid #2A2D35;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* --- Buttons --- */
+.stButton > button {
+    font-family: 'Oswald', sans-serif !important;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-weight: 500;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    border: 1px solid #00FF87;
+    color: #00FF87;
+    background: transparent;
+}
+
+.stButton > button:hover {
+    background: #00FF87;
+    color: #0E1117;
+    box-shadow: 0 0 20px rgba(0, 255, 135, 0.3);
+}
+
+.stButton > button[kind="primary"],
+.stButton > button:focus {
+    background: #00FF87;
+    color: #0E1117;
+}
+
+/* --- Chat Widget Container --- */
+.chat-container {
+    background: #1A1D23;
+    border: 1px solid #00FF87;
+    border-radius: 12px;
+    box-shadow: 0 4px 30px rgba(0, 255, 135, 0.1);
+    padding: 0;
+    overflow: hidden;
+}
+
+.chat-header {
+    background: linear-gradient(90deg, #1A1D23, #252830);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #2A2D35;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-header h3 {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #00FF87;
+    letter-spacing: 2px;
+}
+
+/* --- Chat messages --- */
+div[data-testid="stChatMessage"] {
+    background: #1A1D23 !important;
+    border: 1px solid #2A2D35;
+    border-radius: 8px;
+    margin: 0.3rem 0;
+}
+
+/* --- Sidebar --- */
+section[data-testid="stSidebar"] {
+    background-color: #1A1D23;
+    border-right: 1px solid #2A2D35;
+}
+
+/* --- Week Selector --- */
+.day-button {
+    text-align: center;
+    padding: 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.day-button.active {
+    background: #00FF87;
+    color: #0E1117;
+}
+
+.day-button.has-workout {
+    border-bottom: 3px solid #00FF87;
+}
+
+/* --- Plotly Charts Dark Override --- */
+.js-plotly-plot .plotly .modebar {
+    background: transparent !important;
+}
+
+/* --- Dividers --- */
+hr {
+    border-color: #2A2D35 !important;
+}
+
+/* --- Expander --- */
+details {
+    border: 1px solid #2A2D35 !important;
+    border-radius: 8px !important;
+}
+
+/* --- Scrollbar --- */
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0E1117;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #2A2D35;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #00FF87;
+}
+
+/* --- Toast / Success messages --- */
+div[data-testid="stToast"] {
+    background: #1A1D23 !important;
+    border: 1px solid #00FF87 !important;
+}
+
+/* --- Select box --- */
+div[data-baseweb="select"] {
+    font-family: 'Inter', sans-serif !important;
+}
+
+/* --- Heatmap container --- */
+.heatmap-container {
+    background: #1A1D23;
+    border-radius: 8px;
+    padding: 1rem;
+    border: 1px solid #2A2D35;
+}
+
+/* --- PR Board --- */
+.pr-board {
+    background: #1A1D23;
+    border-radius: 8px;
+    padding: 1rem;
+    border: 1px solid #2A2D35;
+}
+
+.pr-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #2A2D35;
+}
+
+.pr-exercise {
+    color: #FAFAFA;
+    font-weight: 500;
+}
+
+.pr-value {
+    color: #00FF87;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.1rem;
+}
+
+/* ============================================
+   Coach Home (TODAY) — added in product evolution
+   ============================================ */
+
+/* --- Coach hero card --- */
+.coach-card {
+    background: linear-gradient(135deg, #15211B 0%, #1A1D23 60%, #0E1117 100%);
+    border: 1px solid #00FF87;
+    border-radius: 16px;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 40px rgba(0, 255, 135, 0.12);
+}
+
+.coach-focus {
+    font-family: 'Oswald', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #00FF87;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.coach-headline {
+    font-family: 'Oswald', sans-serif;
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: #FAFAFA;
+    margin: 0.5rem 0 0.25rem 0;
+    line-height: 1.15;
+}
+
+.coach-subtitle {
+    color: #B8BCC4;
+    font-size: 0.95rem;
+    margin-bottom: 0.75rem;
+}
+
+.coach-readiness {
+    color: #FFD700;
+    font-size: 0.85rem;
+    background: rgba(255, 215, 0, 0.06);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    display: inline-block;
+}
+
+/* --- Plan rows --- */
+.plan-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 3fr;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-left: 3px solid #00FF87;
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+}
+
+.plan-name { color: #FAFAFA; font-weight: 600; }
+.plan-scheme { color: #00D4FF; font-family: 'Oswald', sans-serif; font-size: 1.05rem; }
+.plan-target { color: #00FF87; font-family: 'Oswald', sans-serif; font-size: 1.05rem; }
+.plan-note { color: #888; font-size: 0.8rem; }
+
+/* --- Habit cards (streak / weekly goal / trend) --- */
+.habit-card {
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-radius: 12px;
+    padding: 1.1rem 1rem;
+    text-align: center;
+    height: 100%;
+}
+
+.habit-big {
+    font-family: 'Oswald', sans-serif;
+    font-size: 2.1rem;
+    font-weight: 700;
+    color: #00FF87;
+    line-height: 1;
+}
+
+.habit-label {
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 0.72rem;
+    margin-top: 0.35rem;
+}
+
+.habit-sub { color: #B8BCC4; font-size: 0.78rem; margin-top: 0.25rem; }
+
+.progress-track {
+    background: #0E1117;
+    border-radius: 999px;
+    height: 8px;
+    margin-top: 0.6rem;
+    overflow: hidden;
+}
+
+.progress-fill {
+    background: linear-gradient(90deg, #006B3F, #00FF87);
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+/* --- Weekly review / PR banner --- */
+.review-card {
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-left: 3px solid #00D4FF;
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    color: #D8DCE4;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.pr-banner {
+    margin-top: 0.6rem;
+    background: rgba(0, 255, 135, 0.08);
+    border: 1px solid #00FF87;
+    border-radius: 8px;
+    padding: 0.6rem 1rem;
+    color: #FAFAFA;
+}
+
+/* --- Achievement badges --- */
+.badge-card {
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-radius: 12px;
+    padding: 1rem 0.75rem;
+    text-align: center;
+    margin-bottom: 0.6rem;
+    transition: transform 0.2s ease;
+}
+.badge-card:hover { transform: translateY(-2px); }
+.badge-icon { font-size: 1.8rem; }
+.badge-title { color: #FAFAFA; font-weight: 600; font-size: 0.85rem; margin-top: 0.3rem; }
+.badge-desc { color: #888; font-size: 0.72rem; margin-top: 0.2rem; }
+
+/* --- Premium nudge --- */
+.premium-nudge {
+    margin-top: 1.5rem;
+    background: linear-gradient(135deg, #2A2410 0%, #1A1D23 100%);
+    border: 1px solid #FFD700;
+    border-radius: 12px;
+    padding: 1.1rem 1.3rem;
+}
+.premium-title { color: #FFD700; font-family: 'Oswald', sans-serif; font-size: 1.1rem; letter-spacing: 1px; }
+.premium-text { color: #D8DCE4; font-size: 0.9rem; margin-top: 0.3rem; }
+
+.pro-badge {
+    background: #FFD700;
+    color: #0E1117;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 0.2rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+}
+
+.header-badges { display: flex; gap: 0.5rem; align-items: center; }
+
+/* --- Pro features / pricing --- */
+.pro-feature {
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.75rem;
+}
+.pro-icon { font-size: 1.3rem; margin-right: 0.5rem; }
+.pro-feature-title { color: #FAFAFA; font-weight: 600; }
+.pro-feature-desc { color: #B8BCC4; font-size: 0.85rem; margin-top: 0.3rem; }
+
+.price-card {
+    background: #1A1D23;
+    border: 1px solid #2A2D35;
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-align: center;
+}
+.price-card-best { border-color: #FFD700; box-shadow: 0 0 30px rgba(255, 215, 0, 0.12); }
+.price-tier { color: #888; text-transform: uppercase; letter-spacing: 1px; font-size: 0.78rem; }
+.price-amount { font-family: 'Oswald', sans-serif; font-size: 2.4rem; color: #00FF87; font-weight: 700; }
+.price-amount span { font-size: 1rem; color: #888; }
+.price-note { color: #B8BCC4; font-size: 0.85rem; }
+
+/* --- Floating chat toggle button --- */
+.chat-toggle-btn {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #00FF87;
+    color: #0E1117;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0, 255, 135, 0.3);
+    z-index: 9999;
+    transition: transform 0.2s ease;
+}
+
+.chat-toggle-btn:hover {
+    transform: scale(1.1);
+}

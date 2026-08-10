@@ -38,8 +38,14 @@ def compute_and_store_metrics(
     """Compute metrics for each exercise and persist them."""
     metrics = []
     for ex in exercises:
-        volume = compute_total_volume(ex.sets, ex.reps, ex.weight)
-        e1rm = compute_e1rm(ex.weight, ex.reps)
+        details = list(getattr(ex, "set_details", []) or [])
+        if details:
+            # Per-set logging: exact volume (sum) and best e1RM (max across sets).
+            volume = sum(s.reps * s.weight for s in details)
+            e1rm = max((compute_e1rm(s.weight, s.reps) for s in details), default=0.0)
+        else:
+            volume = compute_total_volume(ex.sets, ex.reps, ex.weight)
+            e1rm = compute_e1rm(ex.weight, ex.reps)
 
         # Store the metric first so fatigue includes this session
         metric = ComputedMetric(

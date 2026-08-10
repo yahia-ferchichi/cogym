@@ -1,7 +1,17 @@
 """Initialize the database with all tables."""
 
 from app.db.database import Base, engine
-from app.db.models import ComputedMetric, Exercise, Workout  # noqa: F401
+from app.db.models import (  # noqa: F401
+    Achievement,
+    BodyMetric,
+    ComputedMetric,
+    Exercise,
+    ExerciseSet,
+    Goal,
+    Routine,
+    UserProfile,
+    Workout,
+)
 
 
 def init():

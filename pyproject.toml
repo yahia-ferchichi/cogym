@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "litellm>=1.50.0",
     "streamlit>=1.40.0",
+    "streamlit-float>=0.3.0",
     "plotly>=5.18.0",
     "pandas>=2.1.0",
     "requests>=2.31.0",
@@ -59,3 +60,8 @@ known-first-party = ["app"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-v --tb=short"
+
+[dependency-groups]
+dev = [
+    "playwright>=1.60.0",
+]

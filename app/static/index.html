@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0E1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CoGym" />
+  <title>CoGym — AI Fitness Coach</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/static/icons/favicon.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="splash">
+      <svg class="logo-mark" viewBox="0 0 100 100" style="width:72px;height:72px;margin-bottom:14px" aria-hidden="true">
+        <g fill="#00FF87">
+          <rect x="34" y="43" width="32" height="14" rx="7"/>
+          <rect x="22" y="31" width="11" height="38" rx="4"/>
+          <rect x="67" y="31" width="11" height="38" rx="4"/>
+          <rect x="11" y="37" width="9" height="26" rx="3"/>
+          <rect x="80" y="37" width="9" height="26" rx="3"/>
+        </g>
+      </svg>
+      <div class="splash-logo">COGYM</div>
+      <div class="splash-sub">loading your coach…</div>
+    </div>
+  </div>
+
+  <nav id="bottom-nav" class="bottom-nav hidden">
+    <button data-view="today" class="nav-btn active"><span class="nav-ico">🏠</span><span>Today</span></button>
+    <button data-view="log" class="nav-btn"><span class="nav-ico">➕</span><span>Log</span></button>
+    <button data-view="explore" class="nav-btn"><span class="nav-ico">🔍</span><span>Explore</span></button>
+    <button data-view="progress" class="nav-btn"><span class="nav-ico">📊</span><span>Progress</span></button>
+    <button data-view="coach" class="nav-btn"><span class="nav-ico">💬</span><span>Coach</span></button>
+  </nav>
+
+  <script src="/static/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("SW failed", e));
+      });
+    }
+  </script>
+</body>
+</html>
